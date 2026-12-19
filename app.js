@@ -1,7 +1,9 @@
-import { EXERCISES, GROUPS, WARMUP, COOLDOWN } from "./data.js";
+import { EXERCISES, CARDIO, GROUPS, WARMUP, COOLDOWN } from "./data.js";
 
 const PLAN_COUNT = 120;
-const PLAN_SIZE = 7;
+const STRENGTH_SIZE = 9;
+const CARDIO_SIZE = 3;
+const PLAN_SIZE = STRENGTH_SIZE + CARDIO_SIZE;
 
 const LEG_CAT_ORDER = ["squat", "hinge", "single", "glute", "accessory"];
 const LEG_GROUP_CATS = new Set(LEG_CAT_ORDER);
@@ -10,28 +12,29 @@ const legSlotsFor = (count, rand) => {
   if (count <= 3) return [["squat"], ["hinge"], ["single", "glute"]];
   if (count === 4) return [["squat"], ["hinge"], ["single"], ["glute", "accessory"]];
   const five = [["squat"], ["hinge"], ["single"], ["glute"], ["accessory"]];
-  if (count === 5) return five;
-  return [...five, [choice(["squat", "hinge", "single", "glute"], rand)]];
+  const extras = Array.from({ length: count - 5 }, () => [choice(LEG_CAT_ORDER, rand)]);
+  return [...five, ...extras];
 };
 
-const restSlotsFor = (count, rand) => {
+const restSlotsFor = (count) => {
   if (count === 1) return [["push", "pull", "core"]];
-  if (count === 2) return [[choice(["push", "pull"], rand)], ["core"]];
+  if (count === 2) return [["push", "pull"], ["core"]];
   if (count === 3) return [["push"], ["pull"], ["core"]];
-  return [["push"], ["pull"], [choice(["cardio", "core", "push", "pull"], rand)], ["core"]];
+  if (count === 4) return [["push"], ["pull"], ["core", "push", "pull"], ["core"]];
+  return [["push"], ["pull"], ["push", "pull"], ["core"], ["core"]];
 };
 
 const legsBySharePattern = (share) => (index) => {
-  const target = (share * PLAN_SIZE) / 100;
+  const target = (share * STRENGTH_SIZE) / 100;
   const count = Math.floor((index + 1) * target + 1e-9) - Math.floor(index * target + 1e-9);
-  return Math.min(6, Math.max(3, count));
+  return Math.min(STRENGTH_SIZE - 1, Math.max(3, count));
 };
 
 const shareProgram = (share) => {
   const legCount = legsBySharePattern(share);
   return (rand, index) => {
     const legs = legCount(index);
-    return { legs: legSlotsFor(legs, rand), rest: restSlotsFor(PLAN_SIZE - legs, rand) };
+    return { legs: legSlotsFor(legs, rand), rest: restSlotsFor(STRENGTH_SIZE - legs) };
   };
 };
 
@@ -39,7 +42,7 @@ const FOCUS = {
   legs90: {
     title: "เน้นขาจัดเต็ม",
     sub: "ทั้งตัว · ขา 90% ส่วนอื่น 10%",
-    blurb: "ท่าขา 6 ท่า กับท่าช่วงบนหรือแกนกลางลำตัว 1 ท่า",
+    blurb: "ท่าขา 8 ท่า กับท่าช่วงบนหรือแกนกลางลำตัว 1 ท่า",
     split: [["legs", 90], ["rest", 10]],
     hero: "sumo-squat",
     slots: shareProgram(90),
@@ -47,18 +50,18 @@ const FOCUS = {
   glutes: {
     title: "เน้นก้น",
     sub: "ทั้งตัว · ขา 90% เน้นก้นเป็นพิเศษ",
-    blurb: "ท่าขา 6 ท่าที่เน้นก้นเป็นหลัก และช่วงบนหรือแกนกลางลำตัว 1 ท่า",
+    blurb: "ท่าขา 8 ท่าที่เน้นก้นเป็นหลัก และช่วงบนหรือแกนกลางลำตัว 1 ท่า",
     split: [["legs", 90], ["rest", 10]],
     hero: "glute-bridge",
     slots: () => ({
-      legs: [["squat"], ["hinge"], ["single"], ["glute"], ["glute"], ["glute", "accessory"]],
+      legs: [["squat"], ["hinge"], ["single"], ["glute"], ["glute"], ["glute"], ["glute", "single"], ["accessory"]],
       rest: [["push", "pull", "core"]],
     }),
   },
   legs80: {
     title: "ขาเยอะหน่อย",
     sub: "ทั้งตัว · ขา 80% ส่วนอื่น 20%",
-    blurb: "ท่าขา 5–6 ท่า ที่เหลือเป็นช่วงบนและแกนกลางลำตัว",
+    blurb: "ท่าขาประมาณ 7 ท่า ช่วงบนและแกนกลางลำตัว 2 ท่า",
     split: [["legs", 80], ["rest", 20]],
     hero: "kb-swing",
     slots: shareProgram(80),
@@ -66,7 +69,7 @@ const FOCUS = {
   legs70: {
     title: "ขานำ",
     sub: "ทั้งตัว · ขา 70% ส่วนอื่น 30%",
-    blurb: "ท่าขาประมาณ 5 ท่า ช่วงบนและแกนกลางลำตัว 2 ท่า",
+    blurb: "ท่าขาประมาณ 6 ท่า ช่วงบนและแกนกลางลำตัว 3 ท่า",
     split: [["legs", 70], ["rest", 30]],
     hero: "goblet-squat",
     slots: shareProgram(70),
@@ -74,7 +77,7 @@ const FOCUS = {
   legs60: {
     title: "ขาเกินครึ่ง",
     sub: "ทั้งตัว · ขา 60% ส่วนอื่น 40%",
-    blurb: "ท่าขาประมาณ 4 ท่า ช่วงบนและแกนกลางลำตัว 3 ท่า",
+    blurb: "ท่าขาประมาณ 5 ท่า ช่วงบนและแกนกลางลำตัว 4 ท่า",
     split: [["legs", 60], ["rest", 40]],
     hero: "reverse-lunge",
     slots: shareProgram(60),
@@ -82,30 +85,30 @@ const FOCUS = {
   legs50: {
     title: "ครึ่งต่อครึ่ง",
     sub: "ทั้งตัว · ขา 50% ส่วนอื่น 50%",
-    blurb: "สลับท่าขา ช่วงบน และแกนกลางลำตัว",
+    blurb: "สลับท่าขา ช่วงบน และแกนกลางลำตัว อย่างละครึ่ง",
     split: [["legs", 50], ["rest", 50]],
     hero: "renegade-row",
     slots: shareProgram(50),
   },
   legscore: {
     title: "ขากับหน้าท้อง",
-    sub: "ทั้งตัว · ขา 60% แกนกลางลำตัว 30% ช่วงบน 10%",
-    blurb: "ท่าขา 4 ท่า แกนกลางลำตัว 2 ท่า และช่วงบน 1 ท่า",
-    split: [["legs", 60], ["core", 30], ["rest", 10]],
+    sub: "ทั้งตัว · ขา 55% แกนกลางลำตัว 33% ช่วงบน 12%",
+    blurb: "ท่าขา 5 ท่า แกนกลางลำตัว 3 ท่า และช่วงบน 1 ท่า",
+    split: [["legs", 55], ["core", 33], ["rest", 12]],
     hero: "russian-twist",
     slots: () => ({
-      legs: [["squat"], ["hinge"], ["single"], ["glute", "accessory"]],
-      rest: [["push", "pull"], ["core"], ["core"]],
+      legs: [["squat"], ["hinge"], ["single"], ["glute"], ["accessory"]],
+      rest: [["push", "pull"], ["core"], ["core"], ["core"]],
     }),
   },
 };
 
 const DURATIONS = {
-  "1h": { title: "1 ชั่วโมง", minutes: 60, blurb: "ท่าละ 3 เซ็ต พักสั้น", hero: "jumping-jacks" },
-  "2h": { title: "2 ชั่วโมง", minutes: 120, blurb: "ท่าละ 4–5 เซ็ต หนักขึ้น พักนานขึ้น", hero: "kb-sumo-deadlift" },
+  "1h": { title: "1 ชั่วโมง", minutes: 60, blurb: "เวทท่าละ 3 เซ็ต พักสั้น แล้วคาร์ดิโอประมาณ 15 นาที", hero: "jumping-jacks" },
+  "2h": { title: "2 ชั่วโมง", minutes: 120, blurb: "เวทท่าละ 4 เซ็ต หนักขึ้น แล้วคาร์ดิโอประมาณ 30 นาที", hero: "kb-sumo-deadlift" },
 };
 
-const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
+const byId = Object.fromEntries([...EXERCISES, ...CARDIO].map((e) => [e.id, e]));
 const byCat = EXERCISES.reduce((acc, e) => {
   (acc[e.cat] ||= []).push(e);
   return acc;
@@ -151,12 +154,22 @@ const assemble = (legs, rest) => {
   return [...out, ...upper, ...core];
 };
 
+const pickCardio = (rand, strength) => {
+  const taken = new Set(strength.map((e) => e.id));
+  const intervals = CARDIO.filter((c) => c.kind === "interval" && !taken.has(c.twin));
+  const steady = CARDIO.filter((c) => c.kind === "steady");
+  const first = choice(intervals, rand);
+  const last = choice(intervals.filter((c) => c !== first), rand);
+  return [first, choice(steady, rand), last];
+};
+
 const buildPlan = (focus, rand, index) => {
   const { legs, rest } = FOCUS[focus].slots(rand, index);
   const used = new Set();
   const legPicks = legs.map((cats) => pickFrom(cats, rand, used));
   const restPicks = rest.map((cats) => pickFrom(cats, rand, used));
-  return assemble(legPicks, restPicks);
+  const strength = assemble(legPicks, restPicks);
+  return [...strength, ...pickCardio(rand, strength)];
 };
 
 const planCache = new Map();
@@ -178,25 +191,42 @@ const plansFor = (focus, dur) => {
   return plans;
 };
 
+const STRENGTH_RX = {
+  "1h": { setsCompound: 3, setsOther: 2, restCompound: 30, restOther: 20, transition: 0.25, warm: 5, cool: 5 },
+  "2h": { setsCompound: 4, setsOther: 3, restCompound: 75, restOther: 45, transition: 0.5, warm: 10, cool: 8 },
+};
+
 const prescription = (ex, dur) => {
   const long = dur === "2h";
-  const sets = long ? (ex.compound ? 5 : 4) : 3;
-  const rest = long ? (ex.compound ? 120 : 75) : ex.compound ? 60 : 40;
+  if (ex.cat === "finisher") {
+    const minutes = ex.minutes[long ? 1 : 0];
+    return { cardio: true, time: minutes, minutes: minutes + 0.5 };
+  }
+  const plan = STRENGTH_RX[dur];
+  const sets = ex.compound ? plan.setsCompound : plan.setsOther;
+  const rest = ex.compound ? plan.restCompound : plan.restOther;
   const reps = ex.reps[long ? 1 : 0];
   const perSide = reps.includes("ข้างละ") ? 2 : 1;
   const top = Math.max(...reps.match(/\d+/g).map(Number));
   const timed = reps.includes("วินาที");
-  const work = (timed ? top : reps.includes("ก้าว") ? top * 2 : top * 3.5) * perSide;
-  return { sets, rest, reps, timed, minutes: (sets * (work + rest)) / 60 + 1 };
+  const work = (timed ? top : reps.includes("ก้าว") ? top * 2 : top * 3) * perSide;
+  return {
+    sets,
+    rest,
+    reps,
+    timed,
+    minutes: (sets * (work + rest)) / 60 + plan.transition,
+  };
 };
 
 const sessionTiming = (plan, dur) => {
+  const { warm, cool } = STRENGTH_RX[dur];
   const rx = plan.map((e) => prescription(e, dur));
-  const work = rx.reduce((s, r) => s + r.minutes, 0);
-  const remaining = DURATIONS[dur].minutes - work;
-  const warm = Math.min(15, Math.max(5, Math.round(remaining * 0.55)));
-  const cool = Math.min(15, Math.max(5, Math.round(remaining - warm)));
-  return { rx, warm, cool, total: Math.round(work + warm + cool) };
+  const steady = rx[plan.findIndex((e) => e.kind === "steady")];
+  const others = rx.filter((r) => r !== steady).reduce((s, r) => s + r.minutes, 0);
+  steady.time = Math.min(20, Math.max(5, Math.round(DURATIONS[dur].minutes - others - warm - cool - 0.5)));
+  steady.minutes = steady.time + 0.5;
+  return { rx, warm, cool, total: Math.round(others + steady.minutes + warm + cool) };
 };
 
 const mix = (hex, target, amount) => {
@@ -213,7 +243,7 @@ const SKIN_FAR = "#e0a787";
 const HAIR = "#5a3a2e";
 const SHOE = "#2e6b57";
 const SHOE_FAR = "#23574a";
-const DUR = "2.6s";
+const SECONDS_PER_POSE = 1.3;
 const SPLINE = "0.45 0 0.55 1";
 
 const fmt = ([x, y]) => `${+x.toFixed(1)} ${+y.toFixed(1)}`;
@@ -240,25 +270,29 @@ const bunPoint = (pose) => {
   return [hx + ((hx - nx) / len) * 10, hy + ((hy - ny) / len) * 10];
 };
 
-const animate = (attr, a, b) =>
-  a === b
+const timingAttrs = (count) => {
+  const times = [...Array.from({ length: count }, (_, i) => +(i / count).toFixed(4)), 1].join(";");
+  const splines = Array(count).fill(SPLINE).join(";");
+  return `dur="${(SECONDS_PER_POSE * count).toFixed(1)}s" repeatCount="indefinite" keyTimes="${times}" calcMode="spline" keySplines="${splines}"`;
+};
+
+const animate = (attr, values) =>
+  values.every((v) => v === values[0])
     ? ""
-    : `<animate attributeName="${attr}" values="${a};${b};${a}" dur="${DUR}" repeatCount="indefinite" keyTimes="0;0.5;1" calcMode="spline" keySplines="${SPLINE};${SPLINE}"/>`;
+    : `<animate attributeName="${attr}" values="${[...values, values[0]].join(";")}" ${timingAttrs(values.length)}/>`;
 
-const path = (dA, dB, stroke, width) =>
-  `<path d="${dA}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${animate("d", dA, dB)}</path>`;
+const path = (ds, stroke, width) =>
+  `<path d="${ds[0]}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${animate("d", ds)}</path>`;
 
-const circle = (cA, cB, r, fill) =>
-  `<circle cx="${cA[0]}" cy="${cA[1]}" r="${r}" fill="${fill}">${animate("cx", cA[0], cB[0])}${animate("cy", cA[1], cB[1])}</circle>`;
+const circle = (centers, r, fill) =>
+  `<circle cx="${centers[0][0]}" cy="${centers[0][1]}" r="${r}" fill="${fill}">${animate("cx", centers.map((c) => c[0]))}${animate("cy", centers.map((c) => c[1]))}</circle>`;
 
-const moving = (pA, pB, inner) => {
-  const a = fmt(pA);
-  const b = fmt(pB);
-  const anim =
-    a === b
-      ? ""
-      : `<animateTransform attributeName="transform" type="translate" values="${a};${b};${a}" dur="${DUR}" repeatCount="indefinite" keyTimes="0;0.5;1" calcMode="spline" keySplines="${SPLINE};${SPLINE}"/>`;
-  return `<g transform="translate(${a})">${inner}${anim}</g>`;
+const moving = (points, inner) => {
+  const values = points.map(fmt);
+  const anim = values.every((v) => v === values[0])
+    ? ""
+    : `<animateTransform attributeName="transform" type="translate" values="${[...values, values[0]].join(";")}" ${timingAttrs(values.length)}/>`;
+  return `<g transform="translate(${values[0]})">${inner}${anim}</g>`;
 };
 
 const EQUIP_SHAPES = {
@@ -272,11 +306,13 @@ const equipLayer = (item) => {
   return /2"/.test(ref) && !/1"/.test(ref) ? "mid" : "front";
 };
 
-const renderEquip = (item, A, B) => {
-  const off = item.offset || [0, 0];
-  const pa = point(A, item.at);
-  const pb = point(B, item.at);
-  return moving([pa[0] + off[0], pa[1] + off[1]], [pb[0] + off[0], pb[1] + off[1]], EQUIP_SHAPES[item.type]);
+const renderEquip = (item, poses) => {
+  const [dx, dy] = item.offset || [0, 0];
+  const points = poses.map((pose) => {
+    const [x, y] = point(pose, item.at);
+    return [x + dx, y + dy];
+  });
+  return moving(points, EQUIP_SHAPES[item.type]);
 };
 
 const renderProp = (prop) => {
@@ -301,38 +337,36 @@ const decorations = (id, color) => {
 };
 
 const figureSVG = (ex, label = ex.name) => {
-  const [A, B] = ex.poses;
+  const poses = ex.poses;
   const color = GROUPS[ex.group].color;
-  const top = color;
   const legs = mix(color, "#2b2140", 0.3);
   const legsFar = mix(color, "#2b2140", 0.45);
-  const armFar = SKIN_FAR;
-  const leg = (pose, i) => `M${fmt(pose.p)}L${fmt(pose[`k${i}`])}L${fmt(pose[`f${i}`])}`;
-  const shoe = (pose, i) => `M${fmt(pose[`f${i}`])}L${fmt(toe(pose, i))}`;
-  const arm = (pose, i) => `M${fmt(pose.n)}L${fmt(pose[`e${i}`])}L${fmt(pose[`w${i}`])}`;
-  const torso = (pose) => `M${fmt(pose.n)}L${fmt(pose.p)}`;
+  const each = (fn) => poses.map(fn);
+  const leg = (i) => each((pose) => `M${fmt(pose.p)}L${fmt(pose[`k${i}`])}L${fmt(pose[`f${i}`])}`);
+  const shoe = (i) => each((pose) => `M${fmt(pose[`f${i}`])}L${fmt(toe(pose, i))}`);
+  const arm = (i) => each((pose) => `M${fmt(pose.n)}L${fmt(pose[`e${i}`])}L${fmt(pose[`w${i}`])}`);
+  const torso = each((pose) => `M${fmt(pose.n)}L${fmt(pose.p)}`);
   const equip = ex.equip || [];
   const layer = (name) =>
-    equip.filter((e) => equipLayer(e) === name).map((e) => renderEquip(e, A, B)).join("");
-  const hairA = bunPoint(A);
-  const hairB = bunPoint(B);
+    equip.filter((e) => equipLayer(e) === name).map((e) => renderEquip(e, poses)).join("");
+  const heads = each((pose) => pose.h);
   return `<svg class="fig" viewBox="0 0 200 160" role="img" aria-label="${label}">
     <rect x="2" y="2" width="196" height="156" rx="24" fill="${mix(color, "#ffffff", 0.82)}"/>
     ${decorations(ex.id, color)}
     <line x1="14" y1="145" x2="186" y2="145" stroke="${mix(color, "#ffffff", 0.55)}" stroke-width="3" stroke-linecap="round"/>
     ${(ex.props || []).map(renderProp).join("")}
     ${layer("back")}
-    ${path(arm(A, 2), arm(B, 2), armFar, 7.5)}
-    ${path(leg(A, 2), leg(B, 2), legsFar, 12)}
-    ${path(shoe(A, 2), shoe(B, 2), SHOE_FAR, 7)}
+    ${path(arm(2), SKIN_FAR, 7.5)}
+    ${path(leg(2), legsFar, 12)}
+    ${path(shoe(2), SHOE_FAR, 7)}
     ${layer("mid")}
-    ${path(torso(A), torso(B), top, 18)}
-    ${path(leg(A, 1), leg(B, 1), legs, 12)}
-    ${path(shoe(A, 1), shoe(B, 1), SHOE, 7)}
-    ${circle(hairA, hairB, 5.5, HAIR)}
-    ${circle(A.h, B.h, 10, HAIR)}
-    ${circle(A.h, B.h, 8.6, SKIN)}
-    ${path(arm(A, 1), arm(B, 1), SKIN, 7.5)}
+    ${path(torso, color, 18)}
+    ${path(leg(1), legs, 12)}
+    ${path(shoe(1), SHOE, 7)}
+    ${circle(each(bunPoint), 5.5, HAIR)}
+    ${circle(heads, 10, HAIR)}
+    ${circle(heads, 8.6, SKIN)}
+    ${path(arm(1), SKIN, 7.5)}
     ${layer("front")}
   </svg>`;
 };
@@ -350,7 +384,7 @@ const todayIndex = (focus, dur) => {
   return ((day + (hashString(focus + dur) % PLAN_COUNT)) % PLAN_COUNT) + 1;
 };
 
-const storageKey = (focus, dur, n) => `iris-workout:${focus}:${dur}:${n}`;
+const storageKey = (focus, dur, n) => `iris-workout:v2:${focus}:${dur}:${n}`;
 
 const readDone = (key) => {
   try {
@@ -398,7 +432,7 @@ const renderHome = () => {
     <header class="hero">
       <p class="eyebrow">${greeting()} 🌿</p>
       <h1>วันนี้จะเล่นอะไรดี?</h1>
-      <p class="lede">เลือกแบบที่อยากเล่นได้เลย ทุกแบบเล่นทั้งตัว และเน้นขาเป็นพิเศษ</p>
+      <p class="lede">ทุกแบบเล่นทั้งตัว มีเวท ${STRENGTH_SIZE} ท่า แล้วปิดท้ายด้วยคาร์ดิโอ ${CARDIO_SIZE} ท่า</p>
     </header>
     <section class="choices">
       ${Object.entries(FOCUS)
@@ -410,7 +444,7 @@ const renderHome = () => {
             <h2>${f.title}</h2>
             <p class="choice-sub">${f.sub}</p>
             ${splitBar(f.split)}
-            <p class="choice-blurb">${f.blurb}</p>
+            <p class="choice-blurb">${f.blurb} + คาร์ดิโอ ${CARDIO_SIZE} ท่า</p>
           </div>
         </a>`
         )
@@ -444,6 +478,17 @@ const renderDuration = (focus) => {
   pauseIfReducedMotion();
 };
 
+const rxCells = (ex, rx) => {
+  if (rx.cardio && ex.kind === "interval")
+    return [["เวลา", `${rx.time} นาที`], ["เล่น", ex.on], ["พัก", ex.off]];
+  if (rx.cardio) return [["เวลา", `${rx.time} นาที`], ["ความหนัก", ex.effort]];
+  return [
+    ["เซ็ต", rx.sets],
+    [rx.timed ? "เวลา" : "ครั้ง", rx.reps],
+    ["พัก", `${rx.rest} วินาที`],
+  ];
+};
+
 const exerciseCard = (ex, i, rx, done) => {
   const group = GROUPS[ex.group];
   return `
@@ -456,11 +501,11 @@ const exerciseCard = (ex, i, rx, done) => {
           ${LEG_GROUP_CATS.has(ex.cat) ? `<span class="tag tag-legs">ขา</span>` : ""}
         </div>
         <h3>${escapeHtml(ex.name)}</h3>
-        <p class="muscles">${escapeHtml(ex.muscles)}</p>
+        ${ex.muscles ? `<p class="muscles">${escapeHtml(ex.muscles)}</p>` : ""}
         <dl class="rx">
-          <div><dt>เซ็ต</dt><dd>${rx.sets}</dd></div>
-          <div><dt>${rx.timed ? "เวลา" : "ครั้ง"}</dt><dd>${escapeHtml(rx.reps)}</dd></div>
-          <div><dt>พัก</dt><dd>${rx.rest} วินาที</dd></div>
+          ${rxCells(ex, rx)
+            .map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(String(value))}</dd></div>`)
+            .join("")}
         </dl>
         <p class="cue">${escapeHtml(ex.cue)}</p>
         <button class="done-btn" type="button" data-toggle="${ex.id}" aria-pressed="${done}">
@@ -478,11 +523,18 @@ const renderPlan = (focus, dur, n) => {
   const timing = sessionTiming(plan, dur);
   const key = storageKey(focus, dur, n);
   const done = readDone(key);
-  const legCount = plan.filter((e) => LEG_GROUP_CATS.has(e.cat)).length;
+  const strength = plan.slice(0, STRENGTH_SIZE);
+  const legCount = strength.filter((e) => LEG_GROUP_CATS.has(e.cat)).length;
+  const cardioMinutes = timing.rx.filter((r) => r.cardio).reduce((s, r) => s + r.time, 0);
   const today = todayIndex(focus, dur);
   const prev = n === 1 ? plans.length : n - 1;
   const next = n === plans.length ? 1 : n + 1;
   const doneCount = plan.filter((e) => done.has(e.id)).length;
+  const cards = (from, to) =>
+    plan
+      .slice(from, to)
+      .map((ex, i) => exerciseCard(ex, from + i, timing.rx[from + i], done.has(ex.id)))
+      .join("");
 
   app.innerHTML = `
     <nav class="crumbs">
@@ -492,11 +544,11 @@ const renderPlan = (focus, dur, n) => {
     </nav>
     <header class="hero hero-plan">
       <p class="eyebrow">${n === today ? "แผนของวันนี้" : `แผนที่ ${n}`} · ประมาณ ${timing.total} นาที</p>
-      <h1>7 ท่าของวันนี้</h1>
-      <div class="meter" aria-label="ท่าขา ${legCount} ท่า ท่าอื่น ${PLAN_SIZE - legCount} ท่า">
+      <h1>${PLAN_SIZE} ท่าของวันนี้</h1>
+      <div class="meter" aria-label="ท่าขา ${legCount} ท่า ท่าอื่น ${STRENGTH_SIZE - legCount} ท่า คาร์ดิโอ ${CARDIO_SIZE} ท่า">
         ${plan.map((e) => `<span style="background:${GROUPS[e.group].color}" title="${escapeHtml(e.name)}"></span>`).join("")}
       </div>
-      <p class="lede">ขา ${legCount} ท่า · ช่วงบนและแกนกลางลำตัว ${PLAN_SIZE - legCount} ท่า</p>
+      <p class="lede">ขา ${legCount} ท่า · ช่วงบนและแกนกลางลำตัว ${STRENGTH_SIZE - legCount} ท่า · คาร์ดิโอ ${CARDIO_SIZE} ท่า</p>
       <div class="switcher">
         <a class="btn btn-ghost" href="#/${focus}/${dur}/${prev}" aria-label="แผนก่อนหน้า">‹</a>
         <span class="switcher-label">แผนที่ <b>${n}</b> จาก ${plans.length}</span>
@@ -508,7 +560,7 @@ const renderPlan = (focus, dur, n) => {
 
     <div class="progress" aria-live="polite">
       <div class="progress-bar"><span style="width:${(doneCount / PLAN_SIZE) * 100}%"></span></div>
-      <p>${doneCount === PLAN_SIZE ? "ครบ 7 ท่าแล้ว! เก่งมากเลย ไอริส 💚🎉" : `ทำแล้ว ${doneCount} จาก ${PLAN_SIZE}`}</p>
+      <p>${doneCount === PLAN_SIZE ? `ครบ ${PLAN_SIZE} ท่าแล้ว! เก่งมากเลย ไอริส 💚🎉` : `ทำแล้ว ${doneCount} จาก ${PLAN_SIZE}`}</p>
     </div>
 
     <details class="block" open>
@@ -516,9 +568,11 @@ const renderPlan = (focus, dur, n) => {
       <ul>${WARMUP.map((w) => `<li>${w}</li>`).join("")}</ul>
     </details>
 
-    <section class="plan">
-      ${plan.map((ex, i) => exerciseCard(ex, i, timing.rx[i], done.has(ex.id))).join("")}
-    </section>
+    <h2 class="section-title">💪 เวท ${STRENGTH_SIZE} ท่า</h2>
+    <section class="plan">${cards(0, STRENGTH_SIZE)}</section>
+
+    <h2 class="section-title">🏃‍♀️ คาร์ดิโอปิดท้าย ${CARDIO_SIZE} ท่า <span class="muted">· ${cardioMinutes} นาที</span></h2>
+    <section class="plan">${cards(STRENGTH_SIZE, PLAN_SIZE)}</section>
 
     <details class="block">
       <summary><span>🧘 คูลดาวน์</span><span class="muted">${timing.cool} นาที</span></summary>
