@@ -1,10 +1,17 @@
-# Iris Workout 🌿
+# ไอริส ออกกำลังกาย 🌿
 
-Pick a focus, pick 1 or 2 hours, get 7 exercises with animated illustrations.
+เลือกแบบที่อยากเล่น เลือกเวลา 1 หรือ 2 ชั่วโมง แล้วรับ 7 ท่าพร้อมภาพเคลื่อนไหว
 
-- **Leg Day Plus**: whole body, 6 leg exercises + 1 upper/core
-- **Half & Half**: whole body, legs and upper/core split evenly
+แบบให้เลือก (ทั้งหมดเล่นทั้งตัว):
 
-Each focus/duration pair has 120 unique plans. A new one is picked each day, and you can browse or shuffle the rest.
+- เน้นขาจัดเต็ม: ขา 90% ส่วนอื่น 10%
+- เน้นก้น: ขา 90% เน้นก้นเป็นพิเศษ
+- ขาเยอะหน่อย: ขา 80% ส่วนอื่น 20%
+- ขานำ: ขา 70% ส่วนอื่น 30%
+- ขาเกินครึ่ง: ขา 60% ส่วนอื่น 40%
+- ครึ่งต่อครึ่ง: ขา 50% ส่วนอื่น 50%
+- ขากับหน้าท้อง: ขา 60% แกนกลางลำตัว 30% ช่วงบน 10%
 
-Plain HTML/CSS/JS, no build step. Served with GitHub Pages from `main`.
+แต่ละแบบและแต่ละเวลามี 120 แผนไม่ซ้ำกัน ระบบเลือกแผนใหม่ให้ทุกวัน และกดดูหรือสุ่มแผนอื่นได้
+
+ใช้ HTML/CSS/JS ล้วน ไม่ต้อง build เผยแพร่ผ่าน GitHub Pages จาก branch `main`

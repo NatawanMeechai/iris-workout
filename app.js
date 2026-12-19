@@ -3,29 +3,108 @@ import { EXERCISES, GROUPS, WARMUP, COOLDOWN } from "./data.js";
 const PLAN_COUNT = 120;
 const PLAN_SIZE = 7;
 
+const LEG_CAT_ORDER = ["squat", "hinge", "single", "glute", "accessory"];
+const LEG_GROUP_CATS = new Set(LEG_CAT_ORDER);
+
+const legSlotsFor = (count, rand) => {
+  if (count <= 3) return [["squat"], ["hinge"], ["single", "glute"]];
+  if (count === 4) return [["squat"], ["hinge"], ["single"], ["glute", "accessory"]];
+  const five = [["squat"], ["hinge"], ["single"], ["glute"], ["accessory"]];
+  if (count === 5) return five;
+  return [...five, [choice(["squat", "hinge", "single", "glute"], rand)]];
+};
+
+const restSlotsFor = (count, rand) => {
+  if (count === 1) return [["push", "pull", "core"]];
+  if (count === 2) return [[choice(["push", "pull"], rand)], ["core"]];
+  if (count === 3) return [["push"], ["pull"], ["core"]];
+  return [["push"], ["pull"], [choice(["cardio", "core", "push", "pull"], rand)], ["core"]];
+};
+
+const legsBySharePattern = (share) => (index) => {
+  const target = (share * PLAN_SIZE) / 100;
+  const count = Math.floor((index + 1) * target + 1e-9) - Math.floor(index * target + 1e-9);
+  return Math.min(6, Math.max(3, count));
+};
+
+const shareProgram = (share) => {
+  const legCount = legsBySharePattern(share);
+  return (rand, index) => {
+    const legs = legCount(index);
+    return { legs: legSlotsFor(legs, rand), rest: restSlotsFor(PLAN_SIZE - legs, rand) };
+  };
+};
+
 const FOCUS = {
   legs90: {
-    title: "Leg Day Plus",
-    sub: "Whole body · 90% legs, 10% the rest",
-    blurb: "6 leg moves and 1 for upper body or core.",
-    legShare: 90,
+    title: "เน้นขาจัดเต็ม",
+    sub: "ทั้งตัว · ขา 90% ส่วนอื่น 10%",
+    blurb: "ท่าขา 6 ท่า กับท่าช่วงบนหรือแกนกลางลำตัว 1 ท่า",
+    split: [["legs", 90], ["rest", 10]],
     hero: "sumo-squat",
+    slots: shareProgram(90),
+  },
+  glutes: {
+    title: "เน้นก้น",
+    sub: "ทั้งตัว · ขา 90% เน้นก้นเป็นพิเศษ",
+    blurb: "ท่าขา 6 ท่าที่เน้นก้นเป็นหลัก และช่วงบนหรือแกนกลางลำตัว 1 ท่า",
+    split: [["legs", 90], ["rest", 10]],
+    hero: "hip-thrust",
+    slots: () => ({
+      legs: [["squat"], ["hinge"], ["single"], ["glute"], ["glute"], ["glute", "accessory"]],
+      rest: [["push", "pull", "core"]],
+    }),
+  },
+  legs80: {
+    title: "ขาเยอะหน่อย",
+    sub: "ทั้งตัว · ขา 80% ส่วนอื่น 20%",
+    blurb: "ท่าขา 5–6 ท่า ที่เหลือเป็นช่วงบนและแกนกลางลำตัว",
+    split: [["legs", 80], ["rest", 20]],
+    hero: "kb-swing",
+    slots: shareProgram(80),
+  },
+  legs70: {
+    title: "ขานำ",
+    sub: "ทั้งตัว · ขา 70% ส่วนอื่น 30%",
+    blurb: "ท่าขาประมาณ 5 ท่า ช่วงบนและแกนกลางลำตัว 2 ท่า",
+    split: [["legs", 70], ["rest", 30]],
+    hero: "goblet-squat",
+    slots: shareProgram(70),
+  },
+  legs60: {
+    title: "ขาเกินครึ่ง",
+    sub: "ทั้งตัว · ขา 60% ส่วนอื่น 40%",
+    blurb: "ท่าขาประมาณ 4 ท่า ช่วงบนและแกนกลางลำตัว 3 ท่า",
+    split: [["legs", 60], ["rest", 40]],
+    hero: "reverse-lunge",
+    slots: shareProgram(60),
   },
   legs50: {
-    title: "Half & Half",
-    sub: "Whole body · 50% legs, 50% the rest",
-    blurb: "Legs, upper body and core, alternating.",
-    legShare: 50,
+    title: "ครึ่งต่อครึ่ง",
+    sub: "ทั้งตัว · ขา 50% ส่วนอื่น 50%",
+    blurb: "สลับท่าขา ช่วงบน และแกนกลางลำตัว",
+    split: [["legs", 50], ["rest", 50]],
     hero: "renegade-row",
+    slots: shareProgram(50),
+  },
+  legscore: {
+    title: "ขากับหน้าท้อง",
+    sub: "ทั้งตัว · ขา 60% แกนกลางลำตัว 30% ช่วงบน 10%",
+    blurb: "ท่าขา 4 ท่า แกนกลางลำตัว 2 ท่า และช่วงบน 1 ท่า",
+    split: [["legs", 60], ["core", 30], ["rest", 10]],
+    hero: "russian-twist",
+    slots: () => ({
+      legs: [["squat"], ["hinge"], ["single"], ["glute", "accessory"]],
+      rest: [["push", "pull"], ["core"], ["core"]],
+    }),
   },
 };
 
 const DURATIONS = {
-  "1h": { title: "1 hour", minutes: 60, blurb: "3 sets each, short rests", hero: "jumping-jacks" },
-  "2h": { title: "2 hours", minutes: 120, blurb: "4–5 sets, heavier, longer rests", hero: "hip-thrust" },
+  "1h": { title: "1 ชั่วโมง", minutes: 60, blurb: "ท่าละ 3 เซ็ต พักสั้น", hero: "jumping-jacks" },
+  "2h": { title: "2 ชั่วโมง", minutes: 120, blurb: "ท่าละ 4–5 เซ็ต หนักขึ้น พักนานขึ้น", hero: "kb-sumo-deadlift" },
 };
 
-const LEG_GROUP_CATS = new Set(["squat", "hinge", "single", "glute", "accessory"]);
 const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 const byCat = EXERCISES.reduce((acc, e) => {
   (acc[e.cat] ||= []).push(e);
@@ -46,7 +125,9 @@ const hashString = (s) => {
   return h >>> 0;
 };
 
-const choice = (arr, rand) => arr[Math.floor(rand() * arr.length)];
+function choice(arr, rand) {
+  return arr[Math.floor(rand() * arr.length)];
+}
 
 const pickFrom = (cats, rand, used) => {
   const pool = cats.flatMap((c) => byCat[c]).filter((e) => !used.has(e.id));
@@ -55,38 +136,27 @@ const pickFrom = (cats, rand, used) => {
   return ex;
 };
 
-const buildLegs90 = (rand) => {
-  const used = new Set();
-  const squat = pickFrom(["squat"], rand, used);
-  const hinge = pickFrom(["hinge"], rand, used);
-  const single = pickFrom(["single"], rand, used);
-  const glute = pickFrom(["glute"], rand, used);
-  const extra = pickFrom([choice(["squat", "hinge", "single", "glute"], rand)], rand, used);
-  const accessory = pickFrom(["accessory"], rand, used);
-  const rest = pickFrom(["push", "pull", "core"], rand, used);
-  const order = ["squat", "hinge", "single", "glute", "accessory"];
-  const legs = [squat, hinge, single, glute, extra, accessory].sort(
-    (a, b) => order.indexOf(a.cat) - order.indexOf(b.cat)
+const assemble = (legs, rest) => {
+  const sortedLegs = [...legs].sort(
+    (a, b) => LEG_CAT_ORDER.indexOf(a.cat) - LEG_CAT_ORDER.indexOf(b.cat)
   );
-  return [...legs, rest];
+  const upper = rest.filter((e) => e.cat !== "core");
+  const core = rest.filter((e) => e.cat === "core");
+  if (rest.length < 3) return [...sortedLegs, ...upper, ...core];
+  const out = [];
+  for (const leg of sortedLegs) {
+    out.push(leg);
+    if (upper.length) out.push(upper.shift());
+  }
+  return [...out, ...upper, ...core];
 };
 
-const buildLegs50 = (rand, variant) => {
+const buildPlan = (focus, rand, index) => {
+  const { legs, rest } = FOCUS[focus].slots(rand, index);
   const used = new Set();
-  const squat = pickFrom(["squat"], rand, used);
-  const push = pickFrom(["push"], rand, used);
-  const hinge = pickFrom(["hinge"], rand, used);
-  const pull = pickFrom(["pull"], rand, used);
-  if (variant === 0) {
-    const single = pickFrom(["single"], rand, used);
-    const glute = pickFrom(["glute", "accessory"], rand, used);
-    const core = pickFrom(["core"], rand, used);
-    return [squat, push, hinge, pull, single, glute, core];
-  }
-  const leg = pickFrom(["single", "glute"], rand, used);
-  const extra = pickFrom([choice(["cardio", "core", "push", "pull"], rand)], rand, used);
-  const core = pickFrom(["core"], rand, used);
-  return [squat, push, hinge, pull, leg, extra, core];
+  const legPicks = legs.map((cats) => pickFrom(cats, rand, used));
+  const restPicks = rest.map((cats) => pickFrom(cats, rand, used));
+  return assemble(legPicks, restPicks);
 };
 
 const planCache = new Map();
@@ -98,8 +168,7 @@ const plansFor = (focus, dur) => {
   const seen = new Set();
   const plans = [];
   for (let attempt = 0; plans.length < PLAN_COUNT && attempt < 50000; attempt++) {
-    const plan =
-      focus === "legs90" ? buildLegs90(rand) : buildLegs50(rand, plans.length % 2);
+    const plan = buildPlan(focus, rand, plans.length);
     const signature = plan.map((e) => e.id).sort().join("|");
     if (seen.has(signature)) continue;
     seen.add(signature);
@@ -114,11 +183,10 @@ const prescription = (ex, dur) => {
   const sets = long ? (ex.compound ? 5 : 4) : 3;
   const rest = long ? (ex.compound ? 120 : 75) : ex.compound ? 60 : 40;
   const reps = ex.reps[long ? 1 : 0];
-  const perSide = reps.includes("/ side") ? 2 : 1;
-  const numbers = reps.match(/\d+/g).map(Number);
-  const top = Math.max(...numbers);
-  const timed = /\d+s\b/.test(reps);
-  const work = (timed ? top : reps.includes("steps") ? top * 2 : top * 3.5) * perSide;
+  const perSide = reps.includes("ข้างละ") ? 2 : 1;
+  const top = Math.max(...reps.match(/\d+/g).map(Number));
+  const timed = reps.includes("วินาที");
+  const work = (timed ? top : reps.includes("ก้าว") ? top * 2 : top * 3.5) * perSide;
   return { sets, rest, reps, timed, minutes: (sets * (work + rest)) / 60 + 1 };
 };
 
@@ -197,7 +265,6 @@ const moving = (pA, pB, inner) => {
 const EQUIP_SHAPES = {
   db: `<circle r="6.5" fill="#55627d"/><circle r="2.6" fill="#c3cde0"/>`,
   kb: `<circle r="4.5" fill="none" stroke="#3d4657" stroke-width="2.6"/><circle cy="9" r="7.5" fill="#3d4657"/><circle cx="-2.6" cy="7" r="1.8" fill="#8f99ad"/>`,
-  plate: `<circle r="13" fill="#e8577e"/><circle r="9" fill="none" stroke="#ffd36e" stroke-width="2"/><circle r="2.8" fill="#fff"/>`,
   loop: `<ellipse rx="3.5" ry="8" fill="none" stroke="${BAND_COLOR}" stroke-width="3"/>`,
   cuff: `<circle r="4.5" fill="${BAND_COLOR}"/>`,
 };
@@ -321,23 +388,29 @@ const pauseIfReducedMotion = () => {
 
 const greeting = () => {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning, Iris";
-  if (h < 18) return "Good afternoon, Iris";
-  return "Good evening, Iris";
+  if (h < 12) return "อรุณสวัสดิ์ ไอริส";
+  if (h < 18) return "สวัสดีตอนบ่าย ไอริส";
+  return "สวัสดีตอนเย็น ไอริส";
 };
 
-const splitBar = (legShare) =>
-  `<div class="split" aria-label="${legShare}% legs, ${100 - legShare}% the rest">
-    <span class="split-legs" style="width:${legShare}%">Legs ${legShare}%</span>
-    <span class="split-rest" style="width:${100 - legShare}%">${legShare < 80 ? `Rest ${100 - legShare}%` : ""}</span>
+const SPLIT_LABELS = { legs: "ขา", rest: "อื่นๆ", core: "หน้าท้อง" };
+
+const splitBar = (split) =>
+  `<div class="split" aria-label="${split.map(([k, pct]) => `${SPLIT_LABELS[k]} ${pct}%`).join(" ")}">
+    ${split
+      .map(
+        ([k, pct]) =>
+          `<span class="split-${k}" style="width:${pct}%">${pct >= 30 ? `${SPLIT_LABELS[k]} ${pct}%` : ""}</span>`
+      )
+      .join("")}
   </div>`;
 
 const renderHome = () => {
   app.innerHTML = `
     <header class="hero">
       <p class="eyebrow">${greeting()} 🌿</p>
-      <h1>What are we working on today?</h1>
-      <p class="lede">Pick a focus. Both are full-body sessions with extra love for legs.</p>
+      <h1>วันนี้จะเล่นอะไรดี?</h1>
+      <p class="lede">เลือกแบบที่อยากเล่นได้เลย ทุกแบบเล่นทั้งตัว และเน้นขาเป็นพิเศษ</p>
     </header>
     <section class="choices">
       ${Object.entries(FOCUS)
@@ -348,7 +421,7 @@ const renderHome = () => {
           <div class="choice-body">
             <h2>${f.title}</h2>
             <p class="choice-sub">${f.sub}</p>
-            ${splitBar(f.legShare)}
+            ${splitBar(f.split)}
             <p class="choice-blurb">${f.blurb}</p>
           </div>
         </a>`
@@ -361,10 +434,10 @@ const renderHome = () => {
 const renderDuration = (focus) => {
   const f = FOCUS[focus];
   app.innerHTML = `
-    <nav class="crumbs"><a href="#/">← Back</a><span class="pill">${f.title}</span></nav>
+    <nav class="crumbs"><a href="#/">← กลับ</a><span class="pill">${f.title}</span></nav>
     <header class="hero">
-      <p class="eyebrow">Step 2 of 2</p>
-      <h1>How much time do you have?</h1>
+      <p class="eyebrow">ขั้นที่ 2 จาก 2</p>
+      <h1>วันนี้มีเวลาเท่าไหร่?</h1>
     </header>
     <section class="choices">
       ${Object.entries(DURATIONS)
@@ -385,7 +458,6 @@ const renderDuration = (focus) => {
 
 const exerciseCard = (ex, i, rx, done) => {
   const group = GROUPS[ex.group];
-  const amount = rx.timed ? rx.reps.replace(/(\d+)s/, "$1 sec") : rx.reps;
   return `
     <article class="ex ${done ? "is-done" : ""}" style="--c:${group.color};--c-soft:${mix(group.color, "#ffffff", 0.82)}" data-id="${ex.id}">
       <div class="ex-art">${figureSVG(ex)}</div>
@@ -393,18 +465,18 @@ const exerciseCard = (ex, i, rx, done) => {
         <div class="ex-top">
           <span class="num">${i + 1}</span>
           <span class="tag">${group.label}</span>
-          ${LEG_GROUP_CATS.has(ex.cat) ? `<span class="tag tag-legs">Legs</span>` : ""}
+          ${LEG_GROUP_CATS.has(ex.cat) ? `<span class="tag tag-legs">ขา</span>` : ""}
         </div>
         <h3>${escapeHtml(ex.name)}</h3>
         <p class="muscles">${escapeHtml(ex.muscles)}</p>
         <dl class="rx">
-          <div><dt>Sets</dt><dd>${rx.sets}</dd></div>
-          <div><dt>${rx.timed ? "Hold" : "Reps"}</dt><dd>${escapeHtml(amount)}</dd></div>
-          <div><dt>Rest</dt><dd>${rx.rest}s</dd></div>
+          <div><dt>เซ็ต</dt><dd>${rx.sets}</dd></div>
+          <div><dt>${rx.timed ? "เวลา" : "ครั้ง"}</dt><dd>${escapeHtml(rx.reps)}</dd></div>
+          <div><dt>พัก</dt><dd>${rx.rest} วินาที</dd></div>
         </dl>
         <p class="cue">${escapeHtml(ex.cue)}</p>
         <button class="done-btn" type="button" data-toggle="${ex.id}" aria-pressed="${done}">
-          ${done ? "✓ Done" : "Mark as done"}
+          ${done ? "✓ เสร็จแล้ว" : "กดเมื่อทำเสร็จ"}
         </button>
       </div>
     </article>`;
@@ -426,33 +498,33 @@ const renderPlan = (focus, dur, n) => {
 
   app.innerHTML = `
     <nav class="crumbs">
-      <a href="#/">← Start over</a>
-      <span class="pill">${f.title}</span>
+      <a href="#/">← เริ่มใหม่</a>
+      <a class="pill pill-link" href="#/">${f.title}</a>
       <a class="pill pill-link" href="#/${focus}">${d.title}</a>
     </nav>
     <header class="hero hero-plan">
-      <p class="eyebrow">${n === today ? "Today's plan" : `Plan ${n}`} · about ${timing.total} min</p>
-      <h1>Your 7 for today</h1>
-      <div class="meter" aria-label="${legCount} leg exercises and ${PLAN_SIZE - legCount} others">
+      <p class="eyebrow">${n === today ? "แผนของวันนี้" : `แผนที่ ${n}`} · ประมาณ ${timing.total} นาที</p>
+      <h1>7 ท่าของวันนี้</h1>
+      <div class="meter" aria-label="ท่าขา ${legCount} ท่า ท่าอื่น ${PLAN_SIZE - legCount} ท่า">
         ${plan.map((e) => `<span style="background:${GROUPS[e.group].color}" title="${escapeHtml(e.name)}"></span>`).join("")}
       </div>
-      <p class="lede">${legCount} for legs · ${PLAN_SIZE - legCount} for upper body / core</p>
+      <p class="lede">ขา ${legCount} ท่า · ช่วงบนและแกนกลางลำตัว ${PLAN_SIZE - legCount} ท่า</p>
       <div class="switcher">
-        <a class="btn btn-ghost" href="#/${focus}/${dur}/${prev}" aria-label="Previous plan">‹</a>
-        <span class="switcher-label">Plan <b>${n}</b> of ${plans.length}</span>
-        <a class="btn btn-ghost" href="#/${focus}/${dur}/${next}" aria-label="Next plan">›</a>
-        <button class="btn" type="button" data-shuffle>🔀 Shuffle</button>
-        ${n !== today ? `<a class="btn btn-ghost" href="#/${focus}/${dur}/${today}">Back to today's</a>` : ""}
+        <a class="btn btn-ghost" href="#/${focus}/${dur}/${prev}" aria-label="แผนก่อนหน้า">‹</a>
+        <span class="switcher-label">แผนที่ <b>${n}</b> จาก ${plans.length}</span>
+        <a class="btn btn-ghost" href="#/${focus}/${dur}/${next}" aria-label="แผนถัดไป">›</a>
+        <button class="btn" type="button" data-shuffle>🔀 สุ่มแผน</button>
+        ${n !== today ? `<a class="btn btn-ghost" href="#/${focus}/${dur}/${today}">กลับไปแผนของวันนี้</a>` : ""}
       </div>
     </header>
 
     <div class="progress" aria-live="polite">
       <div class="progress-bar"><span style="width:${(doneCount / PLAN_SIZE) * 100}%"></span></div>
-      <p>${doneCount === PLAN_SIZE ? "All 7 done! So proud of you, Iris 💚🎉" : `${doneCount} of ${PLAN_SIZE} done`}</p>
+      <p>${doneCount === PLAN_SIZE ? "ครบ 7 ท่าแล้ว! เก่งมากเลย ไอริส 💚🎉" : `ทำแล้ว ${doneCount} จาก ${PLAN_SIZE}`}</p>
     </div>
 
     <details class="block" open>
-      <summary><span>🔥 Warm-up</span><span class="muted">${timing.warm} min</span></summary>
+      <summary><span>🔥 วอร์มอัพ</span><span class="muted">${timing.warm} นาที</span></summary>
       <ul>${WARMUP.map((w) => `<li>${w}</li>`).join("")}</ul>
     </details>
 
@@ -461,11 +533,11 @@ const renderPlan = (focus, dur, n) => {
     </section>
 
     <details class="block">
-      <summary><span>🧘 Cool-down</span><span class="muted">${timing.cool} min</span></summary>
+      <summary><span>🧘 คูลดาวน์</span><span class="muted">${timing.cool} นาที</span></summary>
       <ul>${COOLDOWN.map((w) => `<li>${w}</li>`).join("")}</ul>
     </details>
 
-    <p class="foot">A new plan shows up every day. Use the arrows or Shuffle to see the other ${plans.length - 1}.</p>`;
+    <p class="foot">มีแผนใหม่ให้ทุกวัน กดลูกศรหรือปุ่มสุ่มแผนเพื่อดูอีก ${plans.length - 1} แผน</p>`;
 
   app.querySelectorAll("[data-toggle]").forEach((btn) =>
     btn.addEventListener("click", () => {
