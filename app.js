@@ -49,7 +49,7 @@ const FOCUS = {
     sub: "ทั้งตัว · ขา 90% เน้นก้นเป็นพิเศษ",
     blurb: "ท่าขา 6 ท่าที่เน้นก้นเป็นหลัก และช่วงบนหรือแกนกลางลำตัว 1 ท่า",
     split: [["legs", 90], ["rest", 10]],
-    hero: "hip-thrust",
+    hero: "glute-bridge",
     slots: () => ({
       legs: [["squat"], ["hinge"], ["single"], ["glute"], ["glute"], ["glute", "accessory"]],
       rest: [["push", "pull", "core"]],
@@ -213,7 +213,6 @@ const SKIN_FAR = "#e0a787";
 const HAIR = "#5a3a2e";
 const SHOE = "#2e6b57";
 const SHOE_FAR = "#23574a";
-const BAND_COLOR = "#ff4f86";
 const DUR = "2.6s";
 const SPLINE = "0.45 0 0.55 1";
 
@@ -265,22 +264,15 @@ const moving = (pA, pB, inner) => {
 const EQUIP_SHAPES = {
   db: `<circle r="6.5" fill="#55627d"/><circle r="2.6" fill="#c3cde0"/>`,
   kb: `<circle r="4.5" fill="none" stroke="#3d4657" stroke-width="2.6"/><circle cy="9" r="7.5" fill="#3d4657"/><circle cx="-2.6" cy="7" r="1.8" fill="#8f99ad"/>`,
-  loop: `<ellipse rx="3.5" ry="8" fill="none" stroke="${BAND_COLOR}" stroke-width="3"/>`,
-  cuff: `<circle r="4.5" fill="${BAND_COLOR}"/>`,
 };
 
 const equipLayer = (item) => {
   if (item.layer) return item.layer;
-  const ref = JSON.stringify(item.at ?? item.a);
+  const ref = JSON.stringify(item.at);
   return /2"/.test(ref) && !/1"/.test(ref) ? "mid" : "front";
 };
 
 const renderEquip = (item, A, B) => {
-  if (item.type === "band") {
-    const dA = `M${fmt(point(A, item.a))}L${fmt(point(A, item.b))}`;
-    const dB = `M${fmt(point(B, item.a))}L${fmt(point(B, item.b))}`;
-    return path(dA, dB, BAND_COLOR, 3.5);
-  }
   const off = item.offset || [0, 0];
   const pa = point(A, item.at);
   const pb = point(B, item.at);
@@ -290,10 +282,6 @@ const renderEquip = (item, A, B) => {
 const renderProp = (prop) => {
   if (prop.type === "wall")
     return `<rect x="${prop.x}" y="12" width="8" height="132" rx="3" fill="#d4efdd" stroke="#acd9bc" stroke-width="1.5"/>`;
-  if (prop.type === "bench")
-    return `<rect x="${prop.x + 4}" y="${prop.y + 6}" width="4" height="${144 - prop.y - 6}" fill="#4f8f73"/><rect x="${prop.x + prop.w - 8}" y="${prop.y + 6}" width="4" height="${144 - prop.y - 6}" fill="#4f8f73"/><rect x="${prop.x}" y="${prop.y}" width="${prop.w}" height="8" rx="3" fill="#7cc6a0"/>`;
-  if (prop.type === "box")
-    return `<rect x="${prop.x}" y="${prop.y}" width="${prop.w}" height="${144 - prop.y}" rx="4" fill="#ffd79a" stroke="#efb760" stroke-width="1.5"/>`;
   if (prop.type === "mat")
     return `<rect x="${prop.x}" y="140" width="${prop.w}" height="5" rx="2.5" fill="#9fdcb8"/>`;
   return "";
