@@ -1,4 +1,4 @@
-import { EXERCISES, CARDIO, GROUPS, WARMUP, COOLDOWN } from "./data.js";
+import { EXERCISES, CARDIO, GROUPS, WARMUP, COOLDOWN, WARMUP_UPPER, COOLDOWN_UPPER } from "./data.js";
 
 const PLAN_COUNT = 120;
 const STRENGTH_SIZE = 9;
@@ -154,10 +154,11 @@ const assemble = (legs, rest) => {
   return [...out, ...upper, ...core];
 };
 
-const pickCardio = (rand, strength) => {
+const pickCardio = (rand, strength, legFree = false) => {
   const taken = new Set(strength.map((e) => e.id));
-  const intervals = CARDIO.filter((c) => c.kind === "interval" && !taken.has(c.twin));
-  const steady = CARDIO.filter((c) => c.kind === "steady");
+  const pool = CARDIO.filter((c) => Boolean(c.legFree) === legFree);
+  const intervals = pool.filter((c) => c.kind === "interval" && !taken.has(c.twin));
+  const steady = pool.filter((c) => c.kind === "steady");
   const first = choice(intervals, rand);
   const last = choice(intervals.filter((c) => c !== first), rand);
   return [first, choice(steady, rand), last];
@@ -170,6 +171,61 @@ const buildPlan = (focus, rand, index) => {
   const restPicks = rest.map((cats) => pickFrom(cats, rand, used));
   const strength = assemble(legPicks, restPicks);
   return [...strength, ...pickCardio(rand, strength)];
+};
+
+const BUCKETS = [
+  { id: "legs", label: "ขา", color: "#ff8a6b", groups: ["glutes", "quads", "hams", "outer"] },
+  { id: "abs", label: "หน้าท้อง", color: GROUPS.core.color, groups: ["core"] },
+  { id: "arms", label: "แขน", color: GROUPS.arms.color, groups: ["arms"] },
+  { id: "back", label: "หลัง", color: GROUPS.pull.color, groups: ["pull"] },
+  { id: "chest", label: "อกและไหล่", color: GROUPS.push.color, groups: ["push"] },
+];
+const DEFAULT_MIX = [40, 15, 15, 15, 15];
+
+const bucketIndex = (ex) => BUCKETS.findIndex((b) => b.groups.includes(ex.group));
+
+const allocate = (weights) => {
+  const total = weights.reduce((s, w) => s + w, 0);
+  if (!total) return weights.map(() => 0);
+  const raw = weights.map((w) => (w * STRENGTH_SIZE) / total);
+  const counts = raw.map(Math.floor);
+  const left = STRENGTH_SIZE - counts.reduce((s, c) => s + c, 0);
+  raw
+    .map((r, i) => [r - Math.floor(r), i])
+    .sort((a, b) => b[0] - a[0])
+    .slice(0, left)
+    .forEach(([, i]) => counts[i]++);
+  return counts;
+};
+
+const customLegSlots = (count, rand) => {
+  if (count === 0) return [];
+  if (count === 1) return [LEG_CAT_ORDER.slice(0, 4)];
+  if (count === 2) return [["squat", "single"], ["hinge", "glute"]];
+  return legSlotsFor(count, rand);
+};
+
+const UPPER_EXERCISES = EXERCISES.filter((e) => !LEG_GROUP_CATS.has(e.cat));
+
+const buildCustom = (weights, seed) => {
+  const rand = mulberry32(hashString(`custom-${weights.join(".")}-${seed}`));
+  const counts = allocate(weights);
+  const legFree = counts[0] === 0;
+  const used = new Set();
+  const allowed = (e) => !used.has(e.id) && !(legFree && e.usesLegs);
+  const legs = customLegSlots(counts[0], rand).map((cats) => pickFrom(cats, rand, used));
+  const others = BUCKETS.slice(1).flatMap((bucket, i) =>
+    Array.from({ length: counts[i + 1] }, () => {
+      const pool = UPPER_EXERCISES.filter((e) => bucket.groups.includes(e.group) && allowed(e));
+      const ex = choice(pool.length ? pool : UPPER_EXERCISES.filter(allowed), rand);
+      used.add(ex.id);
+      return ex;
+    })
+  );
+  const upper = others.filter((e) => e.cat !== "core").sort((a, b) => b.compound - a.compound);
+  const core = others.filter((e) => e.cat === "core");
+  const strength = assemble(legs, [...upper, ...core]);
+  return { plan: [...strength, ...pickCardio(rand, strength, legFree)], legFree };
 };
 
 const planCache = new Map();
@@ -222,9 +278,11 @@ const prescription = (ex, dur) => {
 const sessionTiming = (plan, dur) => {
   const { warm, cool } = STRENGTH_RX[dur];
   const rx = plan.map((e) => prescription(e, dur));
-  const steady = rx[plan.findIndex((e) => e.kind === "steady")];
+  const steadyIndex = plan.findIndex((e) => e.kind === "steady");
+  const steady = rx[steadyIndex];
+  const cap = plan[steadyIndex].legFree ? 30 : 20;
   const others = rx.filter((r) => r !== steady).reduce((s, r) => s + r.minutes, 0);
-  steady.time = Math.min(20, Math.max(5, Math.round(DURATIONS[dur].minutes - others - warm - cool - 0.5)));
+  steady.time = Math.min(cap, Math.max(5, Math.round(DURATIONS[dur].minutes - others - warm - cool - 0.5)));
   steady.minutes = steady.time + 0.5;
   return { rx, warm, cool, total: Math.round(others + steady.minutes + warm + cool) };
 };
@@ -384,7 +442,7 @@ const todayIndex = (focus, dur) => {
   return ((day + (hashString(focus + dur) % PLAN_COUNT)) % PLAN_COUNT) + 1;
 };
 
-const storageKey = (focus, dur, n) => `iris-workout:v2:${focus}:${dur}:${n}`;
+const storageKey = (focus, dur, n) => `iris-workout:v3:${focus}:${dur}:${n}`;
 
 const readDone = (key) => {
   try {
@@ -432,8 +490,18 @@ const renderHome = () => {
     <header class="hero">
       <p class="eyebrow">${greeting()} 🌿</p>
       <h1>วันนี้จะเล่นอะไรดี?</h1>
-      <p class="lede">ทุกแบบเล่นทั้งตัว มีเวท ${STRENGTH_SIZE} ท่า แล้วปิดท้ายด้วยคาร์ดิโอ ${CARDIO_SIZE} ท่า</p>
+      <p class="lede">เวท ${STRENGTH_SIZE} ท่า แล้วปิดท้ายด้วยคาร์ดิโอ ${CARDIO_SIZE} ท่า จัดสัดส่วนเองหรือเลือกแบบสำเร็จรูปก็ได้</p>
     </header>
+    <a class="choice choice-wide" href="#/custom">
+      <div class="choice-art">${figureSVG(byId["kb-halo"], "จัดสัดส่วนเอง")}</div>
+      <div class="choice-body">
+        <h2>จัดสัดส่วนเอง</h2>
+        <p class="choice-sub">${BUCKETS.map((b) => b.label).join(" · ")}</p>
+        <div class="split">${BUCKETS.map((b) => `<span style="width:20%;background:${b.color}"></span>`).join("")}</div>
+        <p class="choice-blurb">เลื่อนแถบเลือกเองว่าอยากเล่นส่วนไหนมากน้อยแค่ไหน วันที่ขาล้าก็เลื่อนขาเป็น 0 ได้เลย ความหนักยังเท่าเดิม</p>
+      </div>
+    </a>
+    <h2 class="section-title">แบบสำเร็จรูป · เล่นทั้งตัว เน้นขา</h2>
     <section class="choices">
       ${Object.entries(FOCUS)
         .map(
@@ -515,6 +583,54 @@ const exerciseCard = (ex, i, rx, done) => {
     </article>`;
 };
 
+const planBody = (plan, timing, done, legFree) => {
+  const doneCount = plan.filter((e) => done.has(e.id)).length;
+  const cardioMinutes = timing.rx.filter((r) => r.cardio).reduce((s, r) => s + r.time, 0);
+  const cards = (from, to) =>
+    plan
+      .slice(from, to)
+      .map((ex, i) => exerciseCard(ex, from + i, timing.rx[from + i], done.has(ex.id)))
+      .join("");
+  return `
+    <div class="progress" aria-live="polite">
+      <div class="progress-bar"><span style="width:${(doneCount / PLAN_SIZE) * 100}%"></span></div>
+      <p>${doneCount === PLAN_SIZE ? `ครบ ${PLAN_SIZE} ท่าแล้ว! เก่งมากเลย ไอริส 💚🎉` : `ทำแล้ว ${doneCount} จาก ${PLAN_SIZE}`}</p>
+    </div>
+
+    <details class="block" open>
+      <summary><span>🔥 วอร์มอัพ</span><span class="muted">${timing.warm} นาที</span></summary>
+      <ul>${(legFree ? WARMUP_UPPER : WARMUP).map((w) => `<li>${w}</li>`).join("")}</ul>
+    </details>
+
+    <h2 class="section-title">💪 เวท ${STRENGTH_SIZE} ท่า</h2>
+    <section class="plan">${cards(0, STRENGTH_SIZE)}</section>
+
+    <h2 class="section-title">${legFree ? "🥊 คาร์ดิโอแบบไม่ใช้ขา" : "🏃‍♀️ คาร์ดิโอปิดท้าย"} ${CARDIO_SIZE} ท่า <span class="muted">· ${cardioMinutes} นาที</span></h2>
+    <section class="plan">${cards(STRENGTH_SIZE, PLAN_SIZE)}</section>
+
+    <details class="block">
+      <summary><span>🧘 คูลดาวน์</span><span class="muted">${timing.cool} นาที</span></summary>
+      <ul>${(legFree ? COOLDOWN_UPPER : COOLDOWN).map((w) => `<li>${w}</li>`).join("")}</ul>
+    </details>`;
+};
+
+const bindToggles = (root, key, done, rerender) =>
+  root.querySelectorAll("[data-toggle]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.toggle;
+      done.has(id) ? done.delete(id) : done.add(id);
+      writeDone(key, done);
+      const y = window.scrollY;
+      rerender();
+      window.scrollTo(0, y);
+    })
+  );
+
+const meter = (plan) =>
+  `<div class="meter">${plan
+    .map((e) => `<span style="background:${GROUPS[e.group].color}" title="${escapeHtml(e.name)}"></span>`)
+    .join("")}</div>`;
+
 const renderPlan = (focus, dur, n) => {
   const plans = plansFor(focus, dur);
   const plan = plans[n - 1];
@@ -523,18 +639,10 @@ const renderPlan = (focus, dur, n) => {
   const timing = sessionTiming(plan, dur);
   const key = storageKey(focus, dur, n);
   const done = readDone(key);
-  const strength = plan.slice(0, STRENGTH_SIZE);
-  const legCount = strength.filter((e) => LEG_GROUP_CATS.has(e.cat)).length;
-  const cardioMinutes = timing.rx.filter((r) => r.cardio).reduce((s, r) => s + r.time, 0);
+  const legCount = plan.slice(0, STRENGTH_SIZE).filter((e) => LEG_GROUP_CATS.has(e.cat)).length;
   const today = todayIndex(focus, dur);
   const prev = n === 1 ? plans.length : n - 1;
   const next = n === plans.length ? 1 : n + 1;
-  const doneCount = plan.filter((e) => done.has(e.id)).length;
-  const cards = (from, to) =>
-    plan
-      .slice(from, to)
-      .map((ex, i) => exerciseCard(ex, from + i, timing.rx[from + i], done.has(ex.id)))
-      .join("");
 
   app.innerHTML = `
     <nav class="crumbs">
@@ -545,9 +653,7 @@ const renderPlan = (focus, dur, n) => {
     <header class="hero hero-plan">
       <p class="eyebrow">${n === today ? "แผนของวันนี้" : `แผนที่ ${n}`} · ประมาณ ${timing.total} นาที</p>
       <h1>${PLAN_SIZE} ท่าของวันนี้</h1>
-      <div class="meter" aria-label="ท่าขา ${legCount} ท่า ท่าอื่น ${STRENGTH_SIZE - legCount} ท่า คาร์ดิโอ ${CARDIO_SIZE} ท่า">
-        ${plan.map((e) => `<span style="background:${GROUPS[e.group].color}" title="${escapeHtml(e.name)}"></span>`).join("")}
-      </div>
+      ${meter(plan)}
       <p class="lede">ขา ${legCount} ท่า · ช่วงบนและแกนกลางลำตัว ${STRENGTH_SIZE - legCount} ท่า · คาร์ดิโอ ${CARDIO_SIZE} ท่า</p>
       <div class="switcher">
         <a class="btn btn-ghost" href="#/${focus}/${dur}/${prev}" aria-label="แผนก่อนหน้า">‹</a>
@@ -557,40 +663,10 @@ const renderPlan = (focus, dur, n) => {
         ${n !== today ? `<a class="btn btn-ghost" href="#/${focus}/${dur}/${today}">กลับไปแผนของวันนี้</a>` : ""}
       </div>
     </header>
-
-    <div class="progress" aria-live="polite">
-      <div class="progress-bar"><span style="width:${(doneCount / PLAN_SIZE) * 100}%"></span></div>
-      <p>${doneCount === PLAN_SIZE ? `ครบ ${PLAN_SIZE} ท่าแล้ว! เก่งมากเลย ไอริส 💚🎉` : `ทำแล้ว ${doneCount} จาก ${PLAN_SIZE}`}</p>
-    </div>
-
-    <details class="block" open>
-      <summary><span>🔥 วอร์มอัพ</span><span class="muted">${timing.warm} นาที</span></summary>
-      <ul>${WARMUP.map((w) => `<li>${w}</li>`).join("")}</ul>
-    </details>
-
-    <h2 class="section-title">💪 เวท ${STRENGTH_SIZE} ท่า</h2>
-    <section class="plan">${cards(0, STRENGTH_SIZE)}</section>
-
-    <h2 class="section-title">🏃‍♀️ คาร์ดิโอปิดท้าย ${CARDIO_SIZE} ท่า <span class="muted">· ${cardioMinutes} นาที</span></h2>
-    <section class="plan">${cards(STRENGTH_SIZE, PLAN_SIZE)}</section>
-
-    <details class="block">
-      <summary><span>🧘 คูลดาวน์</span><span class="muted">${timing.cool} นาที</span></summary>
-      <ul>${COOLDOWN.map((w) => `<li>${w}</li>`).join("")}</ul>
-    </details>
-
+    ${planBody(plan, timing, done, false)}
     <p class="foot">มีแผนใหม่ให้ทุกวัน กดลูกศรหรือปุ่มสุ่มแผนเพื่อดูอีก ${plans.length - 1} แผน</p>`;
 
-  app.querySelectorAll("[data-toggle]").forEach((btn) =>
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.toggle;
-      done.has(id) ? done.delete(id) : done.add(id);
-      writeDone(key, done);
-      const y = window.scrollY;
-      renderPlan(focus, dur, n);
-      window.scrollTo(0, y);
-    })
-  );
+  bindToggles(app, key, done, () => renderPlan(focus, dur, n));
   app.querySelector("[data-shuffle]").addEventListener("click", () => {
     let pick = n;
     while (pick === n) pick = 1 + Math.floor(Math.random() * plans.length);
@@ -599,9 +675,151 @@ const renderPlan = (focus, dur, n) => {
   pauseIfReducedMotion();
 };
 
+const CUSTOM_STATE_KEY = "iris-workout:custom";
+
+const readCustomState = () => {
+  try {
+    return JSON.parse(localStorage.getItem(CUSTOM_STATE_KEY)) || {};
+  } catch {
+    return {};
+  }
+};
+
+const parseMix = (text) => {
+  const values = String(text || "").split("-").map(Number);
+  const valid =
+    values.length === BUCKETS.length && values.every((v) => Number.isInteger(v) && v >= 0 && v <= 100);
+  return valid ? values : null;
+};
+
+const newSeed = () => 1 + Math.floor(Math.random() * 99999);
+
+const renderCustom = (durArg, mixArg, seedArg) => {
+  const saved = readCustomState();
+  const state = {
+    dur: DURATIONS[durArg] ? durArg : DURATIONS[saved.dur] ? saved.dur : "1h",
+    mix: parseMix(mixArg) || parseMix(saved.mix) || [...DEFAULT_MIX],
+    seed: Number(seedArg) > 0 ? Math.floor(Number(seedArg)) : newSeed(),
+  };
+
+  app.innerHTML = `
+    <nav class="crumbs"><a href="#/">← กลับ</a><span class="pill">จัดสัดส่วนเอง</span></nav>
+    <header class="hero">
+      <p class="eyebrow">จัดสัดส่วนเอง</p>
+      <h1>อยากเล่นส่วนไหนเท่าไหร่?</h1>
+      <p class="lede">เลื่อนแถบแล้วจะได้เวท ${STRENGTH_SIZE} ท่าตามสัดส่วนนั้น ปิดท้ายด้วยคาร์ดิโอ ${CARDIO_SIZE} ท่า</p>
+    </header>
+    <section class="mixer">
+      ${BUCKETS.map(
+        (b, i) => `
+        <div class="slider-row" style="--c:${b.color}">
+          <label for="mix-${b.id}">${b.label}</label>
+          <input id="mix-${b.id}" type="range" min="0" max="100" step="5" value="${state.mix[i]}" data-mix="${i}">
+          <output for="mix-${b.id}" data-out="${i}"></output>
+        </div>`
+      ).join("")}
+      <div class="mix-bar" data-mixbar></div>
+      <div class="mix-actions">
+        <div class="seg" role="group" aria-label="เวลา">
+          ${Object.entries(DURATIONS)
+            .map(
+              ([id, d]) =>
+                `<button type="button" class="seg-btn" data-dur="${id}" aria-pressed="${id === state.dur}">${d.title}</button>`
+            )
+            .join("")}
+        </div>
+        <button class="btn btn-big" type="button" data-roll>🎲 สุ่มท่าใหม่</button>
+      </div>
+      <p class="mix-note" data-note></p>
+    </section>
+    <div data-plan></div>`;
+
+  const inputs = [...app.querySelectorAll("[data-mix]")];
+  const planRoot = app.querySelector("[data-plan]");
+
+  const updateMixUI = () => {
+    const total = state.mix.reduce((s, w) => s + w, 0);
+    const counts = allocate(state.mix);
+    inputs.forEach((input, i) => {
+      input.style.setProperty("--v", `${state.mix[i]}%`);
+      const pct = total ? Math.round((state.mix[i] / total) * 100) : 0;
+      app.querySelector(`[data-out="${i}"]`).innerHTML = `${pct}% · <b>${counts[i]} ท่า</b>`;
+    });
+    app.querySelector("[data-mixbar]").innerHTML = BUCKETS.map((b, i) =>
+      counts[i]
+        ? `<span style="width:${(counts[i] / STRENGTH_SIZE) * 100}%;background:${b.color}">${counts[i]}</span>`
+        : ""
+    ).join("");
+    app.querySelector("[data-note]").textContent = !total
+      ? "เลื่อนอย่างน้อยหนึ่งแถบ แล้วท่าจะขึ้นมาด้านล่าง"
+      : counts[0] === 0
+        ? "ไม่มีท่าขา คาร์ดิโอจะเป็นแบบไม่ใช้ขาทั้งหมด จำนวนเซ็ตและเวลาเท่าเดิม"
+        : "";
+  };
+
+  const renderCustomPlan = () => {
+    if (!state.mix.some((w) => w > 0)) {
+      planRoot.innerHTML = "";
+      return;
+    }
+    const { plan, legFree } = buildCustom(state.mix, state.seed);
+    const timing = sessionTiming(plan, state.dur);
+    const key = storageKey("custom", state.dur, `${state.mix.join("-")}-${state.seed}`);
+    const done = readDone(key);
+    const actual = BUCKETS.map((_, i) => plan.slice(0, STRENGTH_SIZE).filter((e) => bucketIndex(e) === i).length);
+    planRoot.innerHTML = `
+      <header class="hero hero-plan">
+        <p class="eyebrow">${DURATIONS[state.dur].title} · ประมาณ ${timing.total} นาที</p>
+        <h2 class="plan-title">${PLAN_SIZE} ท่าของวันนี้</h2>
+        ${meter(plan)}
+        <p class="lede">${[...BUCKETS.map((b, i) => (actual[i] ? `${b.label} ${actual[i]}` : "")), `คาร์ดิโอ ${CARDIO_SIZE}`]
+          .filter(Boolean)
+          .map((t) => `<span class="nowrap">${t}</span>`)
+          .join(" · ")}</p>
+      </header>
+      ${planBody(plan, timing, done, legFree)}
+      <p class="foot">ไม่ชอบท่าไหน กด 🎲 สุ่มท่าใหม่ได้เลย</p>`;
+    bindToggles(planRoot, key, done, renderCustomPlan);
+    pauseIfReducedMotion();
+  };
+
+  const commit = () => {
+    const mix = state.mix.join("-");
+    try {
+      localStorage.setItem(CUSTOM_STATE_KEY, JSON.stringify({ dur: state.dur, mix }));
+    } catch {}
+    history.replaceState(null, "", `#/custom/${state.dur}/${mix}/${state.seed}`);
+    renderCustomPlan();
+  };
+
+  inputs.forEach((input, i) => {
+    input.addEventListener("input", () => {
+      state.mix[i] = Number(input.value);
+      updateMixUI();
+    });
+    input.addEventListener("change", commit);
+  });
+  app.querySelectorAll("[data-dur]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.dur = btn.dataset.dur;
+      app.querySelectorAll("[data-dur]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      commit();
+    })
+  );
+  app.querySelector("[data-roll]").addEventListener("click", () => {
+    state.seed = newSeed();
+    commit();
+  });
+
+  updateMixUI();
+  commit();
+  pauseIfReducedMotion();
+};
+
 const route = () => {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  const [focus, dur, num] = parts;
+  const [focus, dur, num, seed] = parts;
+  if (focus === "custom") return renderCustom(dur, num, seed);
   if (!focus || !FOCUS[focus]) return renderHome();
   if (!dur || !DURATIONS[dur]) return renderDuration(focus);
   const n = Number(num);

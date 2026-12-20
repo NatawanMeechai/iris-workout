@@ -209,6 +209,39 @@ const SWING_DOWN = P(HINGE, { e1: [116, 100], w1: [104, 114], e2: [114, 100], w2
 const JUMP_SQUAT_DOWN = P(SQUAT, { e1: [86, 100], w1: [72, 108], e2: [84, 101], w2: [70, 109] });
 const JUMP_SQUAT_UP = P(shift(STAND, 0, -18), { e1: [114, 20], w1: [126, 6], e2: [112, 22], w2: [124, 8], t1: [6, 6], t2: [6, 6] });
 
+const CURL_TOP = P(STAND, { w1: [110, 54], w2: [104, 54] });
+const PRESS_TOP = P(STAND, { e1: [104, 31], w1: [104, 13], e2: [100, 31], w2: [100, 13] });
+const PIKE_A = {
+  h: [132, 121], n: [122, 110], p: [96, 82],
+  k1: [84, 111], f1: [72, 140], k2: [82, 112], f2: [70, 140],
+  e1: [128, 125], w1: [134, 140], e2: [126, 126], w2: [132, 140],
+};
+const PIKE_B = P(PIKE_A, { h: [126, 128], n: [116, 116], p: [94, 82], e1: [110, 130], e2: [108, 131] });
+const SINGLE_ROW_A = P(ROW_A, {
+  k1: [104, 114], f1: [112, 140], k2: [86, 116], f2: [78, 140],
+  e2: [114, 88], w2: [108, 104],
+});
+const SINGLE_ROW_B = P(SINGLE_ROW_A, { e1: [104, 72], w1: [112, 88] });
+const YTW_UP = { h: [146, 124], n: [132, 129] };
+const SHOULDER_TAP_A = P(PUSHUP_A, { e1: [126, 112], w1: [132, 100] });
+const SHOULDER_TAP_B = P(PUSHUP_A, { e2: [124, 113], w2: [130, 101] });
+const HALF_UP_DOWN = P(PLANK_A, {
+  h: [149, 99], n: [135, 105], p: [89, 118], k1: [64, 127], k2: [62, 128],
+  e1: [137, 122], w1: [138, 140],
+});
+const UP_DOWN = [PLANK_A, HALF_UP_DOWN, PUSHUP_A, HALF_UP_DOWN];
+const CRUNCH_A = P(BRIDGE_A, { e1: [42, 120], w1: [34, 126], e2: [40, 121], w2: [32, 127] });
+const CRUNCH_B = P(BRIDGE_A, { h: [44, 114], n: [56, 124], e1: [52, 108], w1: [42, 112], e2: [50, 109], w2: [40, 113] });
+const UPPERCUT = P(BOX_A, { e1: [114, 72], w1: [118, 54], e2: [108, 66], w2: [112, 52] });
+const BATTLE_A = P(STAND, { e1: [114, 62], w1: [132, 58], e2: [114, 74], w2: [130, 82] });
+const BATTLE_B = P(STAND, { e1: [114, 74], w1: [130, 82], e2: [114, 62], w2: [132, 58] });
+const SITUP_DOWN = P(BRIDGE_A, { e1: [60, 124], w1: [54, 118], e2: [58, 125], w2: [52, 119] });
+const SITUP_UP = { h: [92, 84], n: [88, 100] };
+const SITUP_PUNCH_A = P(BRIDGE_A, { ...SITUP_UP, e1: [104, 98], w1: [122, 96], e2: [96, 106], w2: [100, 94] });
+const SITUP_PUNCH_B = P(BRIDGE_A, { ...SITUP_UP, e1: [96, 106], w1: [100, 94], e2: [104, 98], w2: [122, 96] });
+const SEATED_BOX_A = P(TWIST_A, { e1: [90, 96], w1: [108, 92], e2: [84, 104], w2: [86, 92] });
+const SEATED_BOX_B = P(TWIST_A, { e1: [86, 104], w1: [88, 92], e2: [88, 97], w2: [106, 93] });
+
 const DB = (at) => ({ type: "db", at });
 const KB = (at, offset) => ({ type: "kb", at, offset });
 const mid = (a, b) => ["mid", a, b];
@@ -219,7 +252,8 @@ export const GROUPS = {
   hams: { label: "ต้นขาหลัง", color: "#b77cf5" },
   outer: { label: "สะโพกและน่อง", color: "#2fbfa8" },
   push: { label: "อกและไหล่", color: "#4fb0f5" },
-  pull: { label: "หลังและแขน", color: "#6f86ff" },
+  pull: { label: "หลัง", color: "#6f86ff" },
+  arms: { label: "แขน", color: "#5cc46a" },
   core: { label: "แกนกลางลำตัว", color: "#f5b82e" },
   cardio: { label: "คาร์ดิโอ", color: "#ff6b6b" },
 };
@@ -458,7 +492,7 @@ export const EXERCISES = [
     equip: [KB("w2"), KB("w1")],
   },
   {
-    id: "overhead-extension", name: "เหยียดแขนเหนือศีรษะ", group: "push", cat: "push", compound: false,
+    id: "overhead-extension", name: "เหยียดแขนเหนือศีรษะ", group: "arms", cat: "push", compound: false,
     muscles: "หลังแขน", reps: ["12", "15"],
     cue: "ถือเคตเทิลเบลด้วยสองมือเหนือศีรษะ ศอกชี้ขึ้นนิ่งๆ ลดน้ำหนักลงไปด้านหลังศีรษะ แล้วเหยียดแขนขึ้น",
     poses: [P(STAND, { e1: [104, 31], w1: [103, 13], e2: [100, 31], w2: [99, 13] }),
@@ -496,7 +530,7 @@ export const EXERCISES = [
     equip: [DB("w2"), DB("w1")],
   },
   {
-    id: "bicep-curl", name: "เคตเทิลเบลเคิร์ล", group: "pull", cat: "pull", compound: false,
+    id: "bicep-curl", name: "เคตเทิลเบลเคิร์ล", group: "arms", cat: "pull", compound: false,
     muscles: "หน้าแขน", reps: ["12", "12–15"],
     cue: "ศอกแนบลำตัว ม้วนเคตเทิลเบลขึ้น แล้วลดลงช้าๆ 3 วินาที",
     poses: [STAND, P(STAND, { w1: [110, 54], w2: [104, 54] })],
@@ -511,7 +545,7 @@ export const EXERCISES = [
     equip: [DB("w2"), DB("w1")],
   },
   {
-    id: "superman", name: "ซูเปอร์แมน", group: "pull", cat: "pull", compound: false,
+    id: "superman", name: "ซูเปอร์แมน", group: "pull", cat: "pull", compound: false, usesLegs: true,
     muscles: "หลังล่าง · ก้น · หลังบน", reps: ["12", "15"],
     cue: "นอนคว่ำ ยกแขน อก และขาขึ้นพร้อมกัน ค้างไว้ 2 วินาที",
     poses: [SUPERMAN_A, P(SUPERMAN_A, { h: [146, 122], n: [132, 128], e1: [150, 120], w1: [166, 110], e2: [150, 121], w2: [166, 111], k1: [64, 130], f1: [41, 122], k2: [64, 131], f2: [41, 123] })],
@@ -561,7 +595,7 @@ export const EXERCISES = [
     props: [{ type: "mat", x: 22, w: 144 }],
   },
   {
-    id: "mountain-climber", name: "เมาน์เทนไคลม์เบอร์", group: "core", cat: "core", compound: false,
+    id: "mountain-climber", name: "เมาน์เทนไคลม์เบอร์", group: "core", cat: "core", compound: false, usesLegs: true,
     muscles: "แกนกลางลำตัว · คาร์ดิโอ", reps: ["30 วินาที", "45 วินาที"],
     cue: "อยู่ในท่าวิดพื้น ดึงเข่าเข้าหาอกทีละข้าง เร็วแต่ควบคุมได้",
     poses: [P(PUSHUP_A, { k1: [110, 118], f1: [96, 134], t1: [6, 4] }), P(PUSHUP_A, { k2: [108, 119], f2: [94, 135], t2: [6, 4] })],
@@ -572,6 +606,174 @@ export const EXERCISES = [
     cue: "คุกเข่าและวางมือบนพื้น เหยียดแขนไปข้างหน้าและขาฝั่งตรงข้ามไปด้านหลัง สะโพกระดับเท่ากัน",
     poses: [QUAD, P(QUAD, { k1: [66, 110], f1: [42, 108], t1: [-7, -2], e2: [148, 96], w2: [166, 92] })],
     props: [{ type: "mat", x: 30, w: 144 }],
+  },
+  {
+    id: "arnold-press", name: "อาร์โนลด์เพรส", group: "push", cat: "push", compound: true,
+    muscles: "ไหล่ทุกด้าน · หลังแขน", reps: ["10", "8–10"],
+    cue: "เริ่มถือดัมเบลหน้าคาง หันฝ่ามือเข้าหาตัว หมุนฝ่ามือออกขณะดันขึ้นเหนือศีรษะ แล้วหมุนกลับตอนลง",
+    poses: [P(STAND, { e1: [114, 66], w1: [112, 48], e2: [112, 67], w2: [110, 49] }), PRESS_TOP],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "front-raise", name: "ยกเคตเทิลเบลด้านหน้า", group: "push", cat: "push", compound: false,
+    muscles: "ไหล่หน้า", reps: ["12", "15"],
+    cue: "ถือเคตเทิลเบลด้วยสองมือ แขนเกือบเหยียดตรง ยกขึ้นไปข้างหน้าถึงระดับไหล่ แล้วลดลงช้าๆ",
+    poses: [P(STAND, { e1: [104, 70], w1: [108, 88], e2: [102, 70], w2: [106, 88] }),
+            P(STAND, { e1: [120, 51], w1: [140, 52], e2: [118, 52], w2: [138, 53] })],
+    equip: [KB(mid("w1", "w2"))],
+  },
+  {
+    id: "floor-fly", name: "นอนกางแขนดัมเบล", group: "push", cat: "push", compound: false,
+    muscles: "อก · ไหล่หน้า", reps: ["12", "15"],
+    cue: "นอนหงาย ถือดัมเบลเหนืออก งอศอกเล็กน้อย กางแขนออกช้าๆ จนต้นแขนแตะพื้น แล้วบีบอกยกกลับ",
+    poses: [FLOORPRESS_A, P(FLOORPRESS_A, { e1: [66, 114], w1: [76, 128], e2: [64, 115], w2: [74, 129] })],
+    equip: [DB("w2"), DB("w1")],
+    props: [{ type: "mat", x: 22, w: 120 }],
+  },
+  {
+    id: "pike-push-up", name: "ไพค์วิดพื้น", group: "push", cat: "push", compound: true,
+    muscles: "ไหล่ · หลังแขน", reps: ["8", "10"],
+    cue: "ยกสะโพกสูงเป็นรูปตัว V งอศอกลดศีรษะลงไปหาพื้นระหว่างมือ แล้วดันกลับ งอเข่าได้ถ้าหลังขาตึง",
+    poses: [PIKE_A, PIKE_B],
+    props: [{ type: "mat", x: 50, w: 110 }],
+  },
+  {
+    id: "kb-halo", name: "ฮาโลเคตเทิลเบล", group: "push", cat: "push", compound: false,
+    muscles: "ไหล่ · หลังบน · แกนกลางลำตัว", reps: ["ข้างละ 8", "ข้างละ 10"],
+    cue: "จับหูเคตเทิลเบลคว่ำ วนรอบศีรษะให้ชิดตัว เก็บซี่โครงไว้ ครบรอบแล้วเปลี่ยนทิศ",
+    poses: [P(STAND, { e1: [114, 58], w1: [116, 42], e2: [112, 59], w2: [114, 43] }),
+            P(STAND, { e1: [112, 34], w1: [102, 20], e2: [110, 35], w2: [100, 21] }),
+            P(STAND, { e1: [106, 30], w1: [86, 34], e2: [104, 31], w2: [84, 35] }),
+            P(STAND, { e1: [112, 34], w1: [102, 20], e2: [110, 35], w2: [100, 21] })],
+    equip: [KB(mid("w1", "w2"))],
+  },
+  {
+    id: "hammer-curl", name: "เคิร์ลค้อนดัมเบล", group: "arms", cat: "pull", compound: false,
+    muscles: "หน้าแขน · ปลายแขน", reps: ["12", "12–15"],
+    cue: "หันฝ่ามือเข้าหากันเหมือนถือค้อน ศอกแนบลำตัว ม้วนดัมเบลขึ้น แล้วลดลงช้าๆ",
+    poses: [STAND, CURL_TOP],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "zottman-curl", name: "ซอตต์แมนเคิร์ล", group: "arms", cat: "pull", compound: false,
+    muscles: "หน้าแขน · ปลายแขน", reps: ["10", "12"],
+    cue: "หงายมือเคิร์ลขึ้น ด้านบนพลิกเป็นคว่ำมือ แล้วลดลงช้าๆ 3 วินาที",
+    poses: [STAND, CURL_TOP, P(STAND, { w1: [116, 66], w2: [110, 67] })],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "reverse-curl", name: "เคิร์ลคว่ำมือ", group: "arms", cat: "pull", compound: false,
+    muscles: "ปลายแขน · หน้าแขน", reps: ["12", "15"],
+    cue: "คว่ำมือจับดัมเบล ศอกแนบลำตัว ม้วนขึ้นโดยข้อมือตรง แล้วลดลงช้าๆ",
+    poses: [STAND, CURL_TOP],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "curl-hold", name: "ค้างเคิร์ล 90 องศา", group: "arms", cat: "pull", compound: false,
+    muscles: "หน้าแขน", reps: ["30 วินาที", "40 วินาที"],
+    cue: "ถือเคตเทิลเบล งอศอก 90 องศา ศอกแนบลำตัว ค้างไว้นิ่งๆ ไหล่ไม่ยก",
+    poses: [P(STAND, { w1: [120, 70], w2: [116, 71] }), P(STAND, { w1: [120, 68], w2: [116, 69] })],
+    equip: [KB("w2"), KB("w1")],
+  },
+  {
+    id: "skull-crusher", name: "สกัลครัชเชอร์", group: "arms", cat: "push", compound: false,
+    muscles: "หลังแขน", reps: ["12", "12–15"],
+    cue: "นอนหงาย ต้นแขนตั้งตรงนิ่งๆ งอศอกลดดัมเบลลงข้างศีรษะ แล้วเหยียดแขนขึ้น",
+    poses: [P(FLOORPRESS_A, { e1: [58, 112], w1: [56, 94], e2: [56, 113], w2: [54, 95] }),
+            P(FLOORPRESS_A, { e1: [58, 112], w1: [42, 118], e2: [56, 113], w2: [40, 119] })],
+    equip: [DB("w2"), DB("w1")],
+    props: [{ type: "mat", x: 22, w: 120 }],
+  },
+  {
+    id: "tricep-kickback", name: "คิกแบ็กหลังแขน", group: "arms", cat: "push", compound: false,
+    muscles: "หลังแขน", reps: ["12", "15"],
+    cue: "ก้มตัวหลังตรง ต้นแขนแนบลำตัว เหยียดดัมเบลไปด้านหลังจนแขนตรง บีบหลังแขน แล้วงอกลับ",
+    poses: [P(ROW_A, { e1: [106, 84], w1: [108, 102], e2: [104, 85], w2: [106, 103] }),
+            P(ROW_A, { e1: [106, 84], w1: [91, 94], e2: [104, 85], w2: [89, 95] })],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "close-grip-push-up", name: "วิดพื้นมือแคบ", group: "arms", cat: "push", compound: true,
+    muscles: "หลังแขน · อก", reps: ["8", "10"],
+    cue: "วางมือใต้ไหล่ชิดกัน ศอกแนบลำตัวตอนลง แล้วดันขึ้น คุกเข่าได้ถ้าหนักไป",
+    poses: [PUSHUP_A, P(PUSHUP_B, { e1: [116, 126], e2: [114, 127] })],
+  },
+  {
+    id: "single-arm-row", name: "โรว์แขนเดียว", group: "pull", cat: "pull", compound: true,
+    muscles: "หลัง · หน้าแขน", reps: ["ข้างละ 10", "ข้างละ 12"],
+    cue: "ยืนเท้าหน้าเท้าหลัง มืออีกข้างยันต้นขา ดึงเคตเทิลเบลเข้าหาสะโพก บีบสะบัก",
+    poses: [SINGLE_ROW_A, SINGLE_ROW_B],
+    equip: [KB("w1")],
+  },
+  {
+    id: "pullover", name: "นอนพูลโอเวอร์", group: "pull", cat: "pull", compound: false,
+    muscles: "หลังข้างลำตัว · อก", reps: ["12", "15"],
+    cue: "นอนหงาย ถือเคตเทิลเบลสองมือเหนืออก แขนเกือบตรง ลดลงไปด้านหลังศีรษะช้าๆ แล้วดึงกลับ",
+    poses: [P(FLOORPRESS_A, { e1: [60, 113], w1: [60, 94], e2: [58, 114], w2: [58, 95] }),
+            P(FLOORPRESS_A, { e1: [42, 120], w1: [24, 116], e2: [40, 121], w2: [22, 117] })],
+    equip: [KB(mid("w1", "w2"))],
+    props: [{ type: "mat", x: 14, w: 128 }],
+  },
+  {
+    id: "upright-row", name: "อัพไรท์โรว์", group: "pull", cat: "pull", compound: false,
+    muscles: "ไหล่ · บ่า", reps: ["12", "15"],
+    cue: "ถือเคตเทิลเบลสองมือ ดึงขึ้นชิดลำตัวจนถึงระดับอก ศอกนำและสูงกว่ามือ",
+    poses: [P(STAND, { e1: [104, 70], w1: [104, 88], e2: [102, 70], w2: [102, 88] }),
+            P(STAND, { e1: [112, 46], w1: [104, 58], e2: [110, 47], w2: [102, 59] })],
+    equip: [KB(mid("w1", "w2"))],
+  },
+  {
+    id: "ytw-raise", name: "นอนคว่ำยกแขน Y-T-W", group: "pull", cat: "pull", compound: false,
+    muscles: "หลังบน · ไหล่หลัง", reps: ["8 รอบ", "10 รอบ"],
+    cue: "นอนคว่ำ ขาวางบนพื้น ยกแขนเป็นตัว Y แล้ว T แล้ว W นับเป็น 1 รอบ บีบสะบักทุกครั้ง",
+    poses: [P(SUPERMAN_A, { ...YTW_UP, e1: [150, 122], w1: [166, 112], e2: [150, 123], w2: [166, 113] }),
+            P(SUPERMAN_A, { ...YTW_UP, e1: [133, 120], w1: [134, 110], e2: [131, 121], w2: [132, 111] }),
+            P(SUPERMAN_A, { ...YTW_UP, e1: [120, 124], w1: [132, 118], e2: [118, 125], w2: [130, 119] })],
+    props: [{ type: "mat", x: 26, w: 150 }],
+  },
+  {
+    id: "shrug", name: "ยักไหล่ดัมเบล", group: "pull", cat: "pull", compound: false,
+    muscles: "บ่า · หลังบน", reps: ["15", "15–20"],
+    cue: "ถือดัมเบลข้างลำตัว ยักไหล่ขึ้นหาหู ค้างไว้ 1 วินาที แล้วลดลงช้าๆ",
+    poses: [STAND, P(STAND, { n: [100, 45], e1: [102, 64], w1: [104, 82], e2: [98, 64], w2: [96, 82] })],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "shoulder-tap", name: "แพลงก์แตะไหล่", group: "core", cat: "core", compound: false,
+    muscles: "แกนกลางลำตัว · ไหล่", reps: ["ข้างละ 10", "ข้างละ 15"],
+    cue: "อยู่ในท่าวิดพื้น กางเท้ากว้าง ยกมือแตะไหล่ฝั่งตรงข้ามทีละข้าง สะโพกไม่แกว่ง",
+    poses: [SHOULDER_TAP_A, SHOULDER_TAP_B],
+  },
+  {
+    id: "plank-up-down", name: "แพลงก์ขึ้นลง", group: "core", cat: "core", compound: false,
+    muscles: "แกนกลางลำตัว · หลังแขน · ไหล่", reps: ["10", "12"],
+    cue: "จากแพลงก์ศอก ดันขึ้นเป็นท่าวิดพื้นทีละแขน แล้วลดลงกลับทีละแขน สลับแขนนำ",
+    poses: UP_DOWN,
+    props: [{ type: "mat", x: 30, w: 136 }],
+  },
+  {
+    id: "crunch", name: "ครันช์", group: "core", cat: "core", compound: false,
+    muscles: "หน้าท้อง", reps: ["15", "20"],
+    cue: "นอนหงายชันเข่า มือไว้ข้างศีรษะ ม้วนไหล่ขึ้นจากพื้น หายใจออก แล้วลดลงช้าๆ",
+    poses: [CRUNCH_A, CRUNCH_B],
+    props: [{ type: "mat", x: 22, w: 120 }],
+  },
+  {
+    id: "heel-tap", name: "แตะส้นเท้า", group: "core", cat: "core", compound: false,
+    muscles: "เอวด้านข้าง", reps: ["ข้างละ 12", "ข้างละ 15"],
+    cue: "นอนหงายชันเข่า ยกไหล่ขึ้นค้างไว้ เอื้อมมือแตะส้นเท้าสลับซ้ายขวา",
+    poses: [P(BRIDGE_A, { h: [44, 116], n: [56, 125], e1: [72, 132], w1: [90, 134], e2: [66, 128], w2: [80, 124] }),
+            P(BRIDGE_A, { h: [44, 116], n: [56, 125], e1: [66, 128], w1: [80, 124], e2: [72, 132], w2: [90, 134] })],
+    props: [{ type: "mat", x: 22, w: 120 }],
+  },
+  {
+    id: "crunch-press", name: "ครันช์ดันเคตเทิลเบล", group: "core", cat: "core", compound: false,
+    muscles: "หน้าท้อง · ไหล่", reps: ["12", "15"],
+    cue: "นอนหงายชันเข่า ถือเคตเทิลเบลเหนืออก ม้วนตัวขึ้นพร้อมดันเคตเทิลเบลขึ้นฟ้า แล้วลดลงช้าๆ",
+    poses: [P(BRIDGE_A, { e1: [56, 114], w1: [56, 96], e2: [54, 115], w2: [54, 97] }),
+            P(BRIDGE_A, { h: [46, 114], n: [58, 123], e1: [66, 106], w1: [72, 88], e2: [64, 107], w2: [70, 89] })],
+    equip: [KB(mid("w1", "w2"))],
+    props: [{ type: "mat", x: 22, w: 120 }],
   },
 ];
 
@@ -654,6 +856,75 @@ export const CARDIO = [
     poses: [JUMP_SQUAT_DOWN, JUMP_SQUAT_UP],
     twin: "jump-squat",
   },
+  {
+    id: "upper-circuit", name: "เซอร์กิตช่วงบน", kind: "steady", legFree: true, minutes: [10, 15], effort: "ได้มากรอบที่สุด",
+    cue: "วิดพื้น 6 → ก้มดึงเคตเทิลเบล 8 → ชูไหล่ 6 วนต่อเนื่อง พักเท่าที่จำเป็น นับว่าได้กี่รอบ",
+    poses: [PUSHUP_A, PUSHUP_B, ROW_A, P(ROW_A, { e1: [104, 72], w1: [112, 88], e2: [102, 73], w2: [110, 89] })],
+  },
+  {
+    id: "boxing-rounds", name: "ชกลมเป็นยก", kind: "steady", legFree: true, minutes: [10, 15], effort: "ยก 3 · พัก 1 นาที",
+    cue: "ยืนนิ่ง เท้าไม่ต้องขยับ ชกหมัดตรง หมัดฮุก อัปเปอร์คัต ต่อเนื่องยกละ 3 นาที พัก 1 นาที",
+    poses: [BOX_A, BOX_B, UPPERCUT, BOX_B],
+  },
+  {
+    id: "core-circuit", name: "เซอร์กิตแกนกลางลำตัว", kind: "steady", legFree: true, minutes: [10, 15], effort: "ได้มากรอบที่สุด",
+    cue: "แพลงก์แตะไหล่ 10 → รัสเซียนทวิสต์ 20 → ครันช์ 15 วนต่อเนื่อง พักเท่าที่จำเป็น",
+    poses: [SHOULDER_TAP_A, SHOULDER_TAP_B, TWIST_A, P(TWIST_A, { e1: [82, 118], w1: [96, 128], e2: [80, 120], w2: [94, 130] })],
+    props: [{ type: "mat", x: 30, w: 136 }],
+  },
+  {
+    id: "db-complex", name: "ดัมเบลคอมเพล็กซ์", kind: "steady", legFree: true, minutes: [10, 15], effort: "พัก 1 นาทีต่อรอบ",
+    cue: "เคิร์ล 6 → ชูไหล่ 6 → ก้มดึง 6 → ชกดัมเบล 20 ครั้ง ไม่วางดัมเบลระหว่างท่า พัก 1 นาทีแล้วทำรอบต่อไป",
+    poses: [STAND, CURL_TOP, PRESS_TOP, STAND],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "db-punches", name: "ชกดัมเบล", kind: "interval", legFree: true, minutes: [3, 8], on: "30 วินาที", off: "15 วินาที",
+    cue: "ถือดัมเบลเบาๆ ยืนนิ่ง ชกสลับซ้ายขวาให้เร็วที่สุด ไม่ต้องขยับเท้า",
+    poses: [BOX_A, BOX_B],
+    equip: [DB("w2"), DB("w1")],
+  },
+  {
+    id: "punch-combo", name: "ชกหมัดตรง + อัปเปอร์คัต", kind: "interval", legFree: true, minutes: [3, 8], on: "40 วินาที", off: "20 วินาที",
+    cue: "ยืนนิ่ง หมัดตรงซ้าย หมัดตรงขวา อัปเปอร์คัต วนเร็วๆ บิดลำตัวส่งแรง",
+    poses: [BOX_A, BOX_B, UPPERCUT],
+  },
+  {
+    id: "push-up-emom", name: "วิดพื้นทุกนาที", kind: "interval", legFree: true, minutes: [3, 8], on: "วิดพื้น 8 ครั้ง", off: "จนครบนาที",
+    cue: "เริ่มแต่ละนาทีด้วยวิดพื้น 8 ครั้ง คุกเข่าได้ แล้วพักจนครบนาที ทำซ้ำจนครบเวลา",
+    poses: [PUSHUP_A, PUSHUP_B],
+    twin: "push-up",
+  },
+  {
+    id: "tap-intervals", name: "แพลงก์แตะไหล่เร็ว", kind: "interval", legFree: true, minutes: [3, 8], on: "30 วินาที", off: "30 วินาที",
+    cue: "อยู่ในท่าวิดพื้น แตะไหล่สลับซ้ายขวาให้เร็วที่สุดโดยสะโพกไม่แกว่ง",
+    poses: [SHOULDER_TAP_A, SHOULDER_TAP_B],
+    twin: "shoulder-tap",
+  },
+  {
+    id: "air-battle-rope", name: "แบทเทิลโรปล่องหน", kind: "interval", legFree: true, minutes: [3, 8], on: "30 วินาที", off: "30 วินาที",
+    cue: "ถือดัมเบลเบาๆ หรือมือเปล่า สะบัดแขนขึ้นลงสลับกันเร็วๆ เหมือนตีเชือก ยืนนิ่ง",
+    poses: [BATTLE_A, BATTLE_B],
+  },
+  {
+    id: "sit-up-punch", name: "ซิทอัพชก", kind: "interval", legFree: true, minutes: [3, 8], on: "30 วินาที", off: "30 วินาที",
+    cue: "นอนชันเข่า ลุกขึ้นนั่งแล้วชกซ้ายขวา แล้วนอนลงช้าๆ ทำต่อเนื่อง",
+    poses: [SITUP_DOWN, SITUP_PUNCH_A, SITUP_PUNCH_B],
+    props: [{ type: "mat", x: 22, w: 120 }],
+  },
+  {
+    id: "seated-box", name: "ชกลมแบบนั่ง", kind: "interval", legFree: true, minutes: [3, 8], on: "40 วินาที", off: "20 วินาที",
+    cue: "นั่งเอนหลังเล็กน้อย เท้าวางพื้น เก็บท้อง ชกสลับซ้ายขวาเร็วๆ",
+    poses: [SEATED_BOX_A, SEATED_BOX_B],
+    props: [{ type: "mat", x: 50, w: 100 }],
+  },
+  {
+    id: "up-down-intervals", name: "แพลงก์ขึ้นลงเร็ว", kind: "interval", legFree: true, minutes: [3, 8], on: "30 วินาที", off: "30 วินาที",
+    cue: "แพลงก์ศอกขึ้นเป็นท่าวิดพื้นแล้วลงกลับ ทำให้เร็วแต่สะโพกนิ่ง",
+    poses: UP_DOWN,
+    twin: "plank-up-down",
+    props: [{ type: "mat", x: 30, w: 136 }],
+  },
 ].map((c) => ({ ...c, group: "cardio", cat: "finisher" }));
 
 export const WARMUP = [
@@ -669,5 +940,21 @@ export const COOLDOWN = [
   "ยืนยืดต้นขาหน้า ข้างละ 30 วินาที",
   "นั่งยืดต้นขาหลัง 45 วินาที",
   "ท่าผีเสื้อยืดต้นขาด้านใน 45 วินาที",
+  "ท่าเด็ก (ไชลด์โพส) 60 วินาที",
+];
+
+export const WARMUP_UPPER = [
+  "หมุนแขนวงกว้าง หน้า-หลัง ทิศละ 15 ครั้ง",
+  "ชกลมเบาๆ ยืนนิ่ง 2 นาที",
+  "ท่าแมว-วัว 10 ครั้ง",
+  "วิดพื้นกับกำแพง 10 ครั้ง",
+  "ฮาโลเคตเทิลเบลเบาๆ ทิศละ 5 รอบ",
+];
+
+export const COOLDOWN_UPPER = [
+  "ยืดอกกับกำแพง ข้างละ 30 วินาที",
+  "ดึงแขนข้ามลำตัวยืดไหล่ ข้างละ 30 วินาที",
+  "ยืดหลังแขนเหนือศีรษะ ข้างละ 30 วินาที",
+  "ท่างูเห่า 30 วินาที",
   "ท่าเด็ก (ไชลด์โพส) 60 วินาที",
 ];
