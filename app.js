@@ -248,7 +248,7 @@ const plansFor = (focus, dur) => {
 };
 
 const STRENGTH_RX = {
-  "1h": { setsCompound: 3, setsOther: 2, restCompound: 30, restOther: 20, transition: 0.25, warm: 5, cool: 5 },
+  "1h": { setsCompound: 3, setsOther: 3, restCompound: 30, restOther: 20, transition: 0.25, warm: 5, cool: 5 },
   "2h": { setsCompound: 4, setsOther: 3, restCompound: 75, restOther: 45, transition: 0.5, warm: 10, cool: 8 },
 };
 
