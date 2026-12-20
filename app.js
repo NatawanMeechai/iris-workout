@@ -557,7 +557,372 @@ const rxCells = (ex, rx) => {
   ];
 };
 
-const exerciseCard = (ex, i, rx, done) => {
+// ---------- Timer ----------
+
+const numbersIn = (s) => (String(s).match(/\d+/g) || []).map(Number);
+const fmtClock = (sec) => {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+const setsKey = (key) => `${key}:sets`;
+const readSets = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(setsKey(key))) || {};
+  } catch {
+    return {};
+  }
+};
+const writeSets = (key, sets) => {
+  try {
+    localStorage.setItem(setsKey(key), JSON.stringify(sets));
+  } catch {}
+};
+
+const PREP_SECONDS = 5;
+const prepPhase = () => ({ label: "เตรียมตัว", kind: "prep", secs: PREP_SECONDS });
+
+const perSide = (rx) => rx.reps.includes("ข้างละ");
+const workSeconds = (rx) => Math.max(...numbersIn(rx.reps));
+
+const strengthWork = (rx) => {
+  const secs = workSeconds(rx);
+  if (!perSide(rx)) return [{ label: "เล่น", kind: "work", secs }];
+  return [
+    { label: "ข้างแรก", kind: "work", secs },
+    { label: "สลับข้าง", kind: "prep", secs: 5 },
+    { label: "ข้างที่สอง", kind: "work", secs },
+  ];
+};
+
+const cardioMoves = (ex) => {
+  if (ex.name.includes(" + ")) return ex.name.split(" + ");
+  const arrows = ex.cue.split("→").map((s) => s.trim().split(" ท่าละ")[0]);
+  return arrows.length > 1 ? arrows : null;
+};
+
+const cardioPhases = (ex, rx) => {
+  const total = rx.time * 60;
+  if (ex.kind !== "interval") return [{ label: ex.effort || "คาร์ดิโอ", kind: "work", secs: total }];
+  const off = Math.max(...numbersIn(ex.off));
+  const onParts = numbersIn(ex.on);
+  const moves = cardioMoves(ex);
+  let on;
+  if (ex.on.includes("/ท่า")) {
+    on = (moves || ["ท่าที่ 1", "ท่าที่ 2"]).map((m) => ({ label: m, kind: "work", secs: onParts[0] }));
+  } else if (onParts.length > 1) {
+    on = onParts.map((secs, i) => ({ label: moves?.[i] || `ท่าที่ ${i + 1}`, kind: "work", secs }));
+  } else {
+    on = [{ label: "เล่น", kind: "work", secs: onParts[0] }];
+  }
+  const roundSecs = on.reduce((s, p) => s + p.secs, 0) + off;
+  const rounds = Math.max(1, Math.round(total / roundSecs));
+  const phases = [];
+  for (let r = 1; r <= rounds; r++) {
+    on.forEach((p) => phases.push({ ...p, round: r, rounds }));
+    if (r < rounds) phases.push({ label: "พัก", kind: "rest", secs: off, round: r, rounds });
+  }
+  return phases;
+};
+
+let audioCtx = null;
+const unlockAudio = () => {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume?.();
+  } catch {}
+};
+const beep = (freq, dur) => {
+  if (!audioCtx) return;
+  try {
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.45, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  } catch {}
+};
+const buzz = (pattern) => {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {}
+};
+
+let wakeLock = null;
+const holdScreen = async () => {
+  try {
+    wakeLock = (await navigator.wakeLock?.request("screen")) || null;
+  } catch {}
+};
+const releaseScreen = () => {
+  try {
+    wakeLock?.release?.();
+  } catch {}
+  wakeLock = null;
+};
+
+const T = { active: false, phases: [], i: 0, endAt: 0, left: 0, total: 0, paused: false, title: "", hash: "", exId: null, interval: 0, lastBeep: null, hideTimer: 0 };
+let dock = null;
+
+const ensureDock = () => {
+  if (dock) return dock;
+  dock = document.createElement("section");
+  dock.className = "timer-dock";
+  dock.hidden = true;
+  dock.setAttribute("aria-live", "polite");
+  dock.innerHTML = `
+    <div class="timer-head"><span data-t-title></span><span class="timer-round" data-t-round></span></div>
+    <div class="timer-main"><span class="timer-phase" data-t-phase></span><span class="timer-clock" data-t-clock>0:00</span></div>
+    <div class="timer-bar"><span data-t-bar></span></div>
+    <p class="timer-next" data-t-next></p>
+    <div class="timer-actions">
+      <button type="button" data-t="minus" aria-label="ลด 10 วินาที">−10</button>
+      <button type="button" data-t="pause" class="timer-main-btn" aria-label="หยุดชั่วคราว">⏸</button>
+      <button type="button" data-t="plus" aria-label="เพิ่ม 10 วินาที">+10</button>
+      <button type="button" data-t="skip">ข้าม ⏭</button>
+      <button type="button" data-t="stop" aria-label="ปิดตัวจับเวลา">✕</button>
+    </div>`;
+  document.body.appendChild(dock);
+  dock.addEventListener("click", (e) => {
+    const action = e.target.closest("[data-t]")?.dataset.t;
+    if (!action || !T.active) return action === "stop" && stopTimer();
+    if (action === "pause") togglePause();
+    if (action === "plus") nudge(10);
+    if (action === "minus") nudge(-10);
+    if (action === "skip") advance();
+    if (action === "stop") stopTimer();
+  });
+  return dock;
+};
+
+const timeLeft = () => (T.paused ? T.left : (T.endAt - Date.now()) / 1000);
+
+const markActiveCard = () => {
+  document.querySelectorAll(".ex.is-timing").forEach((el) => el.classList.remove("is-timing"));
+  if (!T.active || location.hash !== T.hash) return;
+  app.querySelector(`.ex[data-id="${T.exId}"]`)?.classList.add("is-timing");
+};
+
+const drawDock = () => {
+  const p = T.phases[T.i];
+  const left = timeLeft();
+  const next = T.phases[T.i + 1];
+  dock.dataset.kind = p.kind;
+  dock.querySelector("[data-t-title]").textContent = T.title;
+  dock.querySelector("[data-t-round]").textContent = p.rounds ? `รอบ ${p.round}/${p.rounds}` : "";
+  dock.querySelector("[data-t-phase]").textContent = T.paused ? `${p.label} · หยุดอยู่` : p.label;
+  dock.querySelector("[data-t-clock]").textContent = fmtClock(left);
+  dock.querySelector("[data-t-bar]").style.width = `${Math.max(0, Math.min(1, left / T.total)) * 100}%`;
+  dock.querySelector("[data-t-next]").textContent = next ? `ต่อไป: ${next.label} ${fmtClock(next.secs)}` : p.kind === "rest"
+      ? "หายใจลึกๆ พักเสร็จไปต่อเลย 🌿"
+      : "อันสุดท้ายแล้ว สู้ๆ 💪";
+  const pauseBtn = dock.querySelector('[data-t="pause"]');
+  pauseBtn.textContent = T.paused ? "▶" : "⏸";
+  pauseBtn.setAttribute("aria-label", T.paused ? "เล่นต่อ" : "หยุดชั่วคราว");
+  markActiveCard();
+};
+
+const beginPhase = () => {
+  const p = T.phases[T.i];
+  T.total = p.secs;
+  T.left = p.secs;
+  T.endAt = Date.now() + p.secs * 1000;
+  T.lastBeep = null;
+};
+
+const tick = () => {
+  if (!T.active) return;
+  const left = timeLeft();
+  if (!T.paused) {
+    const whole = Math.ceil(left);
+    if (whole >= 1 && whole <= 3 && T.lastBeep !== whole) {
+      T.lastBeep = whole;
+      beep(660, 0.12);
+    }
+    if (left <= 0) return advance();
+  }
+  drawDock();
+};
+
+const advance = () => {
+  if (!T.active) return;
+  const ended = T.phases[T.i];
+  T.i++;
+  ended.onEnd?.();
+  if (T.i >= T.phases.length) return finishTimer();
+  const p = T.phases[T.i];
+  beep(p.kind === "work" ? 990 : 520, 0.35);
+  buzz(200);
+  T.paused = false;
+  beginPhase();
+  tick();
+};
+
+const togglePause = () => {
+  if (T.paused) {
+    T.endAt = Date.now() + T.left * 1000;
+    T.paused = false;
+  } else {
+    T.left = timeLeft();
+    T.paused = true;
+  }
+  drawDock();
+};
+
+const nudge = (secs) => {
+  const left = Math.max(1, timeLeft() + secs);
+  if (T.paused) T.left = left;
+  else T.endAt = Date.now() + left * 1000;
+  T.total = Math.max(T.total, left);
+  T.lastBeep = null;
+  drawDock();
+};
+
+const finishTimer = () => {
+  clearInterval(T.interval);
+  T.active = false;
+  beep(880, 0.6);
+  buzz([300, 120, 300]);
+  releaseScreen();
+  dock.dataset.kind = "done";
+  dock.querySelector("[data-t-phase]").textContent = "เสร็จแล้ว 🎉";
+  dock.querySelector("[data-t-clock]").textContent = "0:00";
+  dock.querySelector("[data-t-bar]").style.width = "0%";
+  dock.querySelector("[data-t-next]").textContent = "";
+  markActiveCard();
+  T.hideTimer = setTimeout(() => stopTimer(), 2500);
+};
+
+const stopTimer = () => {
+  clearInterval(T.interval);
+  clearTimeout(T.hideTimer);
+  T.active = false;
+  releaseScreen();
+  if (dock) dock.hidden = true;
+  document.body.classList.remove("has-timer");
+  markActiveCard();
+};
+
+const startTimer = ({ title, exId, phases }) => {
+  stopTimer();
+  unlockAudio();
+  ensureDock();
+  Object.assign(T, { active: true, phases, i: 0, paused: false, title, exId, hash: location.hash });
+  beginPhase();
+  dock.hidden = false;
+  document.body.classList.add("has-timer");
+  holdScreen();
+  T.interval = setInterval(tick, 200);
+  beep(520, 0.2);
+  tick();
+};
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && T.active) {
+    holdScreen();
+    tick();
+  }
+});
+
+const timerControls = (ex, rx, setsDone) => {
+  if (rx.cardio)
+    return `<button class="timer-btn" type="button" data-cardio="${ex.id}">⏱ เริ่มจับเวลา ${rx.time} นาที</button>`;
+  const count = Math.min(setsDone, rx.sets);
+  const dots = Array.from(
+    { length: rx.sets },
+    (_, k) =>
+      `<button type="button" class="set-dot ${k < count ? "on" : ""}" data-dot="${ex.id}" data-k="${k}" aria-label="เซ็ต ${k + 1}" aria-pressed="${k < count}"></button>`
+  ).join("");
+  const n = count + 1;
+  const work = `${perSide(rx) ? "ข้างละ " : ""}${workSeconds(rx)} วิ`;
+  const btn =
+    count >= rx.sets
+      ? ""
+      : rx.timed
+        ? `<button class="timer-btn" type="button" data-set="${ex.id}">▶ เริ่มเซ็ต ${n} · ${work}</button>`
+        : `<button class="timer-btn" type="button" data-set="${ex.id}">✓ จบเซ็ต ${n} · พัก ${rx.rest} วิ</button>`;
+  return `
+    <div class="sets"><span class="sets-label">เซ็ต ${count}/${rx.sets}</span><span class="set-dots">${dots}</span></div>
+    ${btn}`;
+};
+
+const bindTimers = (root, key, plan, timing, rerender) => {
+  const hash = location.hash;
+  const refresh = () => {
+    if (location.hash !== hash) return;
+    const y = window.scrollY;
+    rerender();
+    window.scrollTo(0, y);
+  };
+  const at = (id) => plan.findIndex((e) => e.id === id);
+  const markDone = (id) => {
+    const done = readDone(key);
+    done.add(id);
+    writeDone(key, done);
+  };
+
+  root.querySelectorAll("[data-dot]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.dot;
+      const k = Number(btn.dataset.k);
+      const sets = readSets(key);
+      sets[id] = (sets[id] || 0) === k + 1 ? k : k + 1;
+      writeSets(key, sets);
+      refresh();
+    })
+  );
+
+  root.querySelectorAll("[data-set]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.set;
+      const i = at(id);
+      const ex = plan[i];
+      const rx = timing.rx[i];
+      const n = (readSets(key)[id] || 0) + 1;
+      const last = n >= rx.sets;
+      const finishSet = () => {
+        const sets = readSets(key);
+        sets[id] = Math.max(sets[id] || 0, n);
+        writeSets(key, sets);
+        if (last) markDone(id);
+        refresh();
+      };
+      const rest = { label: last ? "พักก่อนท่าถัดไป" : "พัก", kind: "rest", secs: rx.rest };
+      const title = `${ex.name} · เซ็ต ${n}/${rx.sets}`;
+      if (rx.timed) {
+        const work = strengthWork(rx);
+        work[work.length - 1].onEnd = finishSet;
+        startTimer({ title, exId: id, phases: [prepPhase(), ...work, rest] });
+      } else {
+        finishSet();
+        startTimer({ title, exId: id, phases: [rest] });
+      }
+    })
+  );
+
+  root.querySelectorAll("[data-cardio]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.cardio;
+      const i = at(id);
+      const phases = cardioPhases(plan[i], timing.rx[i]);
+      phases[phases.length - 1].onEnd = () => {
+        markDone(id);
+        refresh();
+      };
+      startTimer({ title: plan[i].name, exId: id, phases: [prepPhase(), ...phases] });
+    })
+  );
+
+  markActiveCard();
+};
+
+const exerciseCard = (ex, i, rx, done, setsDone = 0) => {
   const group = GROUPS[ex.group];
   return `
     <article class="ex ${done ? "is-done" : ""}" style="--c:${group.color};--c-soft:${mix(group.color, "#ffffff", 0.82)}" data-id="${ex.id}">
@@ -576,6 +941,7 @@ const exerciseCard = (ex, i, rx, done) => {
             .join("")}
         </dl>
         <p class="cue">${escapeHtml(ex.cue)}</p>
+        ${timerControls(ex, rx, setsDone)}
         <button class="done-btn" type="button" data-toggle="${ex.id}" aria-pressed="${done}">
           ${done ? "✓ เสร็จแล้ว" : "กดเมื่อทำเสร็จ"}
         </button>
@@ -583,13 +949,14 @@ const exerciseCard = (ex, i, rx, done) => {
     </article>`;
 };
 
-const planBody = (plan, timing, done, legFree) => {
+const planBody = (plan, timing, done, legFree, key) => {
   const doneCount = plan.filter((e) => done.has(e.id)).length;
+  const sets = readSets(key);
   const cardioMinutes = timing.rx.filter((r) => r.cardio).reduce((s, r) => s + r.time, 0);
   const cards = (from, to) =>
     plan
       .slice(from, to)
-      .map((ex, i) => exerciseCard(ex, from + i, timing.rx[from + i], done.has(ex.id)))
+      .map((ex, i) => exerciseCard(ex, from + i, timing.rx[from + i], done.has(ex.id), sets[ex.id] || 0))
       .join("");
   return `
     <div class="progress" aria-live="polite">
@@ -663,10 +1030,11 @@ const renderPlan = (focus, dur, n) => {
         ${n !== today ? `<a class="btn btn-ghost" href="#/${focus}/${dur}/${today}">กลับไปแผนของวันนี้</a>` : ""}
       </div>
     </header>
-    ${planBody(plan, timing, done, false)}
+    ${planBody(plan, timing, done, false, key)}
     <p class="foot">มีแผนใหม่ให้ทุกวัน กดลูกศรหรือปุ่มสุ่มแผนเพื่อดูอีก ${plans.length - 1} แผน</p>`;
 
   bindToggles(app, key, done, () => renderPlan(focus, dur, n));
+  bindTimers(app, key, plan, timing, () => renderPlan(focus, dur, n));
   app.querySelector("[data-shuffle]").addEventListener("click", () => {
     let pick = n;
     while (pick === n) pick = 1 + Math.floor(Math.random() * plans.length);
@@ -777,9 +1145,10 @@ const renderCustom = (durArg, mixArg, seedArg) => {
           .map((t) => `<span class="nowrap">${t}</span>`)
           .join(" · ")}</p>
       </header>
-      ${planBody(plan, timing, done, legFree)}
+      ${planBody(plan, timing, done, legFree, key)}
       <p class="foot">ไม่ชอบท่าไหน กด 🎲 สุ่มท่าใหม่ได้เลย</p>`;
     bindToggles(planRoot, key, done, renderCustomPlan);
+    bindTimers(planRoot, key, plan, timing, renderCustomPlan);
     pauseIfReducedMotion();
   };
 
