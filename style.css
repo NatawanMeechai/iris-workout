@@ -184,6 +184,9 @@ a { color: inherit; }
 }
 .seg-btn[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
 .btn-big { font-size: 1.1rem; padding: 12px 24px; }
+.tool-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.tool-label { font-weight: 800; font-size: 1.05rem; }
+.tool-row .seg-btn { padding: 8px 14px; }
 .mix-note { margin: 12px 0 0; color: var(--green-dark); font-weight: 700; }
 .mix-note:empty { display: none; }
 .nowrap { white-space: nowrap; }

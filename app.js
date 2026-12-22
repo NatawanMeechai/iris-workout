@@ -132,8 +132,11 @@ function choice(arr, rand) {
   return arr[Math.floor(rand() * arr.length)];
 }
 
-const pickFrom = (cats, rand, used) => {
-  const pool = cats.flatMap((c) => byCat[c]).filter((e) => !used.has(e.id));
+const pickFrom = (cats, rand, used, fits = () => true) => {
+  const open = (list) => list.filter((e) => !used.has(e.id) && fits(e));
+  let pool = open(cats.flatMap((c) => byCat[c]));
+  // With one tool a slot can run out of moves; fall back to the other leg moves.
+  if (!pool.length) pool = open(LEG_CAT_ORDER.flatMap((c) => byCat[c]));
   const ex = choice(pool, rand);
   used.add(ex.id);
   return ex;
@@ -154,9 +157,9 @@ const assemble = (legs, rest) => {
   return [...out, ...upper, ...core];
 };
 
-const pickCardio = (rand, strength, legFree = false) => {
+const pickCardio = (rand, strength, legFree = false, tool = "both") => {
   const taken = new Set(strength.map((e) => e.id));
-  const pool = CARDIO.filter((c) => Boolean(c.legFree) === legFree);
+  const pool = CARDIO.filter((c) => Boolean(c.legFree) === legFree && fitsTool(c, tool));
   const intervals = pool.filter((c) => c.kind === "interval" && !taken.has(c.twin));
   const steady = pool.filter((c) => c.kind === "steady");
   const first = choice(intervals, rand);
@@ -171,6 +174,28 @@ const buildPlan = (focus, rand, index) => {
   const restPicks = rest.map((cats) => pickFrom(cats, rand, used));
   const strength = assemble(legPicks, restPicks);
   return [...strength, ...pickCardio(rand, strength)];
+};
+
+// Equipment for the custom mix. Most weighted moves work with either tool,
+// so they are renamed and redrawn for the one Iris picks; a few only make
+// sense with one tool and are left out when she picks the other.
+const TOOLS = {
+  db: { label: "ดัมเบล", word: "ดัมเบล" },
+  both: { label: "ทั้งสองอย่าง" },
+  kb: { label: "เคตเทิลเบล", word: "เคตเทิลเบล" },
+};
+const ONLY_KB = new Set(["kb-swing", "kb-halo", "kb-swing-intervals"]);
+const ONLY_DB = new Set(["renegade-row", "hammer-curl", "zottman-curl", "floor-fly", "db-punches", "db-complex"]);
+const fitsTool = (ex, tool) => tool === "both" || !(tool === "db" ? ONLY_KB : ONLY_DB).has(ex.id);
+
+const withTool = (ex, tool) => {
+  if (tool === "both") return ex;
+  const word = TOOLS[tool].word;
+  const other = TOOLS[tool === "db" ? "kb" : "db"].word;
+  const out = {};
+  for (const [k, v] of Object.entries(ex)) out[k] = typeof v === "string" ? v.split(other).join(word) : v;
+  if (ex.equip) out.equip = ex.equip.map((e) => ({ ...e, type: tool }));
+  return out;
 };
 
 const BUCKETS = [
@@ -207,13 +232,15 @@ const customLegSlots = (count, rand) => {
 
 const UPPER_EXERCISES = EXERCISES.filter((e) => !LEG_GROUP_CATS.has(e.cat));
 
-const buildCustom = (weights, seed) => {
-  const rand = mulberry32(hashString(`custom-${weights.join(".")}-${seed}`));
+const buildCustom = (weights, seed, tool = "both") => {
+  const toolSeed = tool === "both" ? "" : `-${tool}`;
+  const rand = mulberry32(hashString(`custom-${weights.join(".")}-${seed}${toolSeed}`));
   const counts = allocate(weights);
   const legFree = counts[0] === 0;
   const used = new Set();
-  const allowed = (e) => !used.has(e.id) && !(legFree && e.usesLegs);
-  const legs = customLegSlots(counts[0], rand).map((cats) => pickFrom(cats, rand, used));
+  const fits = (e) => fitsTool(e, tool);
+  const allowed = (e) => !used.has(e.id) && !(legFree && e.usesLegs) && fits(e);
+  const legs = customLegSlots(counts[0], rand).map((cats) => pickFrom(cats, rand, used, fits));
   const others = BUCKETS.slice(1).flatMap((bucket, i) =>
     Array.from({ length: counts[i + 1] }, () => {
       const pool = UPPER_EXERCISES.filter((e) => bucket.groups.includes(e.group) && allowed(e));
@@ -225,7 +252,8 @@ const buildCustom = (weights, seed) => {
   const upper = others.filter((e) => e.cat !== "core").sort((a, b) => b.compound - a.compound);
   const core = others.filter((e) => e.cat === "core");
   const strength = assemble(legs, [...upper, ...core]);
-  return { plan: [...strength, ...pickCardio(rand, strength, legFree)], legFree };
+  const plan = [...strength, ...pickCardio(rand, strength, legFree, tool)].map((e) => withTool(e, tool));
+  return { plan, legFree };
 };
 
 const planCache = new Map();
@@ -1062,9 +1090,10 @@ const parseMix = (text) => {
 
 const newSeed = () => 1 + Math.floor(Math.random() * 99999);
 
-const renderCustom = (durArg, mixArg, seedArg) => {
+const renderCustom = (durArg, mixArg, seedArg, toolArg) => {
   const saved = readCustomState();
   const state = {
+    tool: TOOLS[toolArg] ? toolArg : TOOLS[saved.tool] ? saved.tool : "both",
     dur: DURATIONS[durArg] ? durArg : DURATIONS[saved.dur] ? saved.dur : "1h",
     mix: parseMix(mixArg) || parseMix(saved.mix) || [...DEFAULT_MIX],
     seed: Number(seedArg) > 0 ? Math.floor(Number(seedArg)) : newSeed(),
@@ -1087,6 +1116,17 @@ const renderCustom = (durArg, mixArg, seedArg) => {
         </div>`
       ).join("")}
       <div class="mix-bar" data-mixbar></div>
+      <div class="tool-row">
+        <span class="tool-label">อุปกรณ์</span>
+        <div class="seg" role="group" aria-label="อุปกรณ์">
+          ${Object.entries(TOOLS)
+            .map(
+              ([id, t]) =>
+                `<button type="button" class="seg-btn" data-tool="${id}" aria-pressed="${id === state.tool}">${t.label}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
       <div class="mix-actions">
         <div class="seg" role="group" aria-label="เวลา">
           ${Object.entries(DURATIONS)
@@ -1130,14 +1170,15 @@ const renderCustom = (durArg, mixArg, seedArg) => {
       planRoot.innerHTML = "";
       return;
     }
-    const { plan, legFree } = buildCustom(state.mix, state.seed);
+    const { plan, legFree } = buildCustom(state.mix, state.seed, state.tool);
     const timing = sessionTiming(plan, state.dur);
-    const key = storageKey("custom", state.dur, `${state.mix.join("-")}-${state.seed}`);
+    const toolKey = state.tool === "both" ? "" : `-${state.tool}`;
+    const key = storageKey("custom", state.dur, `${state.mix.join("-")}-${state.seed}${toolKey}`);
     const done = readDone(key);
     const actual = BUCKETS.map((_, i) => plan.slice(0, STRENGTH_SIZE).filter((e) => bucketIndex(e) === i).length);
     planRoot.innerHTML = `
       <header class="hero hero-plan">
-        <p class="eyebrow">${DURATIONS[state.dur].title} · ประมาณ ${timing.total} นาที</p>
+        <p class="eyebrow">${DURATIONS[state.dur].title} · ประมาณ ${timing.total} นาที · ${state.tool === "both" ? "ดัมเบล + เคตเทิลเบล" : `${TOOLS[state.tool].label}อย่างเดียว`}</p>
         <h2 class="plan-title">${PLAN_SIZE} ท่าของวันนี้</h2>
         ${meter(plan)}
         <p class="lede">${[...BUCKETS.map((b, i) => (actual[i] ? `${b.label} ${actual[i]}` : "")), `คาร์ดิโอ ${CARDIO_SIZE}`]
@@ -1155,9 +1196,9 @@ const renderCustom = (durArg, mixArg, seedArg) => {
   const commit = () => {
     const mix = state.mix.join("-");
     try {
-      localStorage.setItem(CUSTOM_STATE_KEY, JSON.stringify({ dur: state.dur, mix }));
+      localStorage.setItem(CUSTOM_STATE_KEY, JSON.stringify({ dur: state.dur, mix, tool: state.tool }));
     } catch {}
-    history.replaceState(null, "", `#/custom/${state.dur}/${mix}/${state.seed}`);
+    history.replaceState(null, "", `#/custom/${state.dur}/${mix}/${state.seed}/${state.tool}`);
     renderCustomPlan();
   };
 
@@ -1175,6 +1216,13 @@ const renderCustom = (durArg, mixArg, seedArg) => {
       commit();
     })
   );
+  app.querySelectorAll("[data-tool]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      state.tool = btn.dataset.tool;
+      app.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      commit();
+    })
+  );
   app.querySelector("[data-roll]").addEventListener("click", () => {
     state.seed = newSeed();
     commit();
@@ -1187,8 +1235,8 @@ const renderCustom = (durArg, mixArg, seedArg) => {
 
 const route = () => {
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  const [focus, dur, num, seed] = parts;
-  if (focus === "custom") return renderCustom(dur, num, seed);
+  const [focus, dur, num, seed, tool] = parts;
+  if (focus === "custom") return renderCustom(dur, num, seed, tool);
   if (!focus || !FOCUS[focus]) return renderHome();
   if (!dur || !DURATIONS[dur]) return renderDuration(focus);
   const n = Number(num);
